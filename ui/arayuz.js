@@ -7,7 +7,7 @@ const yolla = (k, ek) => kopru?.postMessage({ k, ...ek });
 /* ---- oyunların tanıtımı ---- */
 const OYUN = {
   arena: {
-    ad: "Arena Game", resim: "img/arena.webp",
+    ad: "Arena Game", resim: "img/arena.webp", telif: "yagizdas ve Badi-M",
     giris: "LoL usulü bir arena savaşı. Minyonlarınla yürü, kuleleri sırayla devir, rakibin üssünü yık.",
     oz: ["Botlara karşı tek başına ya da oda kurup linki atarak arkadaşlarınla", "Maç içinde augment kartları seçerek güçlen", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır", "Arena Game.exe olarak kurulur, client olmadan da açılır ve kendini günceller"],
     tus: [["Sağ tık", "Yürü, rakibe tıklarsan vur"], ["Q W E R", "Yetenekler"], ["Shift + Q W E R", "Yetenek geliştir"], ["D ve F", "Işınlan, nefes al"], ["P", "Dükkân"], ["1 - 6", "Eşya kullan"], ["C", "Bütün statlar"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
@@ -19,7 +19,7 @@ const OYUN = {
     tus: [["W A S D", "Yürü, arabada sür"], ["F", "Arabaya bin, in"], ["E", "Arabada basılı tut: motoru çalıştır"], ["Sol tık", "Tut, çek, kullan"], ["Sağ tık", "Fırlat ya da nişan al"], ["1 - 4", "Cepler"], ["T", "Bagaja koy, emniyet kemeri"], ["F11", "Tam ekran"]]
   },
   cark: {
-    ad: "Son Kalan", resim: "img/cark.webp",
+    ad: "Son Kalan", resim: "img/cark.webp", telif: "yagizdas ve Badi-M",
     giris: "\"Bu akşam ne oynuyoruz\" kavgasını bitiren çark. Her çevirişte biri elenir, son kalan oynanır.",
     oz: ["Kişi başı 1 ile 5 arası oyun yazma hakkı", "Oyunu kimin yazdığı ancak elenince açıklanır", "Sonraki turu, oyunu en son elenen kişi çevirir", "Elenişlere özel 3D sahneler, çark dönerken PEPI şarkıları"],
     tus: [["F11", "Tam ekran"]]
@@ -158,7 +158,7 @@ const oyunSayfasi = id => {
   <div class="ic islem" id="islem"></div>
   <div class="ic iki"><section class="kolon"><h2>Yama notları</h2>${l.map(n => notYaz(n)).join("") || `<p class="sis">${bakiyor ? "Notlar yükleniyor." : "Bu oyun için henüz not yok."}</p>`}</section>
   <section class="kolon"><h2>Oyun hakkında</h2><ul class="oz">${o.oz.map(m => `<li>${esc(m)}</li>`).join("")}</ul>
-  <h3>Tuşlar</h3><dl>${o.tus.map(([t, a]) => `<dt>${esc(t)}</dt><dd>${esc(a)}</dd>`).join("")}</dl></section></div>`;
+  <h3>Tuşlar</h3><dl>${o.tus.map(([t, a]) => `<dt>${esc(t)}</dt><dd>${esc(a)}</dd>`).join("")}</dl>${o.telif ? `<p class="sis">© 2026 ${esc(o.telif)}</p>` : ""}</section></div>`;
 };
 const surumYaz = (id, s) => !s ? "" : id === "drive" ? "Sürüm " + s : "Sürüm " + s.slice(0, 7);
 let islemKalip = "";
@@ -199,7 +199,7 @@ const ayarlar = () => {
   ${anahtar("otomatik", "Oyunları kendiliğinden güncelle", "Client açıkken yeni sürüm çıkarsa kurulu oyunlara iner.")}
   ${anahtar("kucult", "Oyun açılınca client küçülsün", "Oyunu kapatınca geri gelir.")}
   <div class="satir"><div><h3>Masaüstü kısayolu</h3><p>Client'ı bilgisayarına yerleştirir ve masaüstüne kısayol koyar.</p></div><button class="bag" data-komut="masaustu">Kısayol koy</button></div>
-  <div class="satir"><div><h3>Güncellemeler</h3><p>Her 15 dakikada bir GitHub'a bakılır.</p></div><button class="bag" data-komut="yenile" id="yenile" ${bakiyor ? "disabled" : ""}>${bakiyor ? "Bakılıyor" : "Şimdi bak"}</button></div></section>`;
+  <div class="satir"><div><h3>Güncellemeler</h3><p>Her 15 dakikada bir GitHub'a bakılır.</p></div><button class="bag" data-komut="yenile" id="yenile" ${bakiyor ? "disabled" : ""}>${bakiyor ? "Bakılıyor" : "Şimdi bak"}</button></div><p class="sis" style="margin-top:28px">PEPI Client © 2026 yagizdas ve Badi-M</p></section>`;
 };
 
 /* ---- çizim ---- */
