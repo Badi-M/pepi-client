@@ -18,12 +18,14 @@ using System.Windows.Forms;
 #if ARENA
 [assembly: AssemblyTitle("Arena Game")]
 [assembly: AssemblyProduct("Arena Game")]
+[assembly: AssemblyCopyright("© 2026 yagizdas ve Badi-M")]
 #else
 [assembly: AssemblyTitle("PEPI Client")]
 [assembly: AssemblyProduct("PEPI Client")]
+[assembly: AssemblyCopyright("© 2026 yagizdas ve Badi-M")]
 #endif
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace Pepi
