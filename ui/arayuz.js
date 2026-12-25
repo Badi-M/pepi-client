@@ -9,7 +9,7 @@ const OYUN = {
   arena: {
     ad: "Arena Game", resim: "img/arena.webp",
     giris: "LoL usulü bir arena savaşı. Minyonlarınla yürü, kuleleri sırayla devir, rakibin üssünü yık.",
-    oz: ["Botlara karşı tek başına ya da oda kurup linki atarak arkadaşlarınla", "Maç içinde augment kartları seçerek güçlen", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır"],
+    oz: ["Botlara karşı tek başına ya da oda kurup linki atarak arkadaşlarınla", "Maç içinde augment kartları seçerek güçlen", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır", "Arena Game.exe olarak kurulur, client olmadan da açılır ve kendini günceller"],
     tus: [["Sağ tık", "Yürü, rakibe tıklarsan vur"], ["Q W E R", "Yetenekler"], ["Shift + Q W E R", "Yetenek geliştir"], ["D ve F", "Işınlan, nefes al"], ["P", "Dükkân"], ["1 - 6", "Eşya kullan"], ["C", "Bütün statlar"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
   },
   drive: {
@@ -172,7 +172,7 @@ const islem = () => {
     else if (!o.kurulu) k.innerHTML = `<button class="dugme buyuk" data-is="kur">İndir</button><span class="sis">Kurulu değil</span>`;
     else k.innerHTML = `<button class="dugme buyuk" data-is="${o.guncelleme && !o.acik ? "kur" : "oyna"}" ${o.acik && sayfa === "drive" ? "disabled" : ""}>${o.acik ? sayfa === "drive" ? "Oynanıyor" : "Oyuna dön" : o.guncelleme ? "Güncelle" : "Oyna"}</button>
       ${o.guncelleme && !o.acik ? `<button class="bag" data-is="oyna">Güncellemeden oyna</button>` : ""}
-      <button class="bag" data-is="klasorAc">Klasörü aç</button>${o.acik ? "" : `<button class="bag" data-is="sil">Sil</button>`}
+      <button class="bag" data-is="klasorAc">Klasörü aç</button>${sayfa === "arena" ? `<button class="bag" data-is="kisayol">Masaüstüne koy</button>` : ""}${o.acik ? "" : `<button class="bag" data-is="sil">Sil</button>`}
       <span class="sis">${[surumYaz(sayfa, o.surum), o.boyut ? mb(o.boyut) : ""].filter(Boolean).join(", ")}</span>`;
     if (odak) $("button:not(:disabled)", k)?.focus();
   }
@@ -181,7 +181,7 @@ const islem = () => {
     $(".cizgi", k).classList.toggle("belirsiz", !belli);
     $("i", k).style.width = belli ? y + "%" : "";
     if (belli) $(".cizgi", k).setAttribute("aria-valuenow", Math.floor(y)); else $(".cizgi", k).removeAttribute("aria-valuenow");
-    $(".ilerleme span", k).textContent = o.is === "kuruyor" ? "Kuruluyor" : o.is === "siliyor" ? "Siliniyor" : belli ? `%${Math.floor(y)}, ${mb(o.indi)} / ${mb(o.toplam)}` : "Dosyalara bakılıyor";
+    $(".ilerleme span", k).textContent = o.is === "kuruyor" ? "Kuruluyor" : o.is === "siliyor" ? "Siliniyor" : belli ? `%${Math.floor(y)}, ${mb(o.indi)} / ${mb(o.toplam)}` : o.indi ? `${mb(o.indi)} indi` : "Dosyalara bakılıyor";
   }
 };
 
