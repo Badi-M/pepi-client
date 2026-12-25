@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script>
+// İnternetten gelen not dosyaları JavaScript olduğu için burada, client'a ve diske erişemeyen kapalı bir kutuda okunur.
+addEventListener("message", e => {
+  const { id, metin, al } = e.data;
+  let v = null;
+  try {
+    const w = {};
+    v = new Function("window", metin.replace(/^\s*export\s+const\s+/gm, "var ") + "\n;return " + (al === "patch" ? "PATCH_NOTES" : "window.HABERLER"))(w);
+    v = JSON.parse(JSON.stringify(v));
+  } catch {}
+  parent.postMessage({ id, v }, "*");
+});
+parent.postMessage({ id: "acildi" }, "*");
+</script>

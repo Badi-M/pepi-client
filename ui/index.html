@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>PEPI Client</title>
+<link rel="stylesheet" href="tema.css">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="kaba" x="-3%" y="-10%" width="106%" height="120%"><feTurbulence baseFrequency=".05" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="3.4" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+
+<div class="ustten" data-ustten></div>
+<div class="cubuk" data-cubuk>
+  <span class="ag" id="ag" hidden>İnternet yok, son bilinenler gösteriliyor</span>
+  <button data-k="kucult" aria-label="Küçült"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+  <button data-k="buyut" aria-label="Büyüt"><svg viewBox="0 0 12 12"><path d="M1.5 1.5h9v9h-9z"/></svg></button>
+  <button data-k="kapat" class="kapat" aria-label="Kapat"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9l-9 9"/></svg></button>
+</div>
+
+<nav class="yan" aria-label="Ana menü">
+  <div class="logo" data-cubuk aria-label="PEPI"><img src="img/p1.webp" alt=""><img src="img/e.webp" alt=""><img src="img/p2.webp" alt=""><img src="img/i.webp" alt=""></div>
+  <button class="sekme" data-git="ana">Ana sayfa</button>
+  <button class="sekme" data-git="notlar">Yama notları</button>
+  <h2>Oyunlar</h2>
+  <div id="oyunlar"></div>
+  <button class="sekme ayar" data-git="ayarlar">Ayarlar</button>
+</nav>
+
+<main id="sayfa" tabindex="-1"></main>
+
+<div class="bildirim" id="bildirim" role="status" hidden><p></p><button aria-label="Bildirimi kapat"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9l-9 9"/></svg></button></div>
+
+<dialog id="sor"><h2></h2><p></p><div><button class="dugme" value="evet"></button><button class="bag" value="hayir">Vazgeç</button></div></dialog>
+
+<script src="haberler.js"></script>
+<script src="arayuz.js"></script>
+</body>
+</html>
