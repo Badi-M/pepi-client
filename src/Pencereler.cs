@@ -97,11 +97,18 @@ namespace Pepi
             Size = new Size((int)Math.Min(1320 * o, alan.Width * .94), (int)Math.Min(820 * o, alan.Height * .94));
             Controls.Add(web);
             Kutuphane.AyarOku();
+            YerlesigiYenile();
             saat.Tick += delegate
             {
                 var d = Kutuphane.Bul("drive");
                 bool a = Kutuphane.DriveAcik();
                 if (a != d.Acik) { d.Acik = a; if (!a) GeriGel(); Durum(true); }
+                foreach (var y in Kutuphane.Oyunlar)
+                {
+                    if (y.Exe == null || y.Is != "") continue;
+                    a = Kutuphane.ExeAcik(y);
+                    if (a != y.Acik) { y.Acik = a; if (!a) GeriGel(); Durum(true); }
+                }
                 if ((DateTime.UtcNow - sonBakis).TotalMinutes > 15) Bak();
             };
         }
@@ -252,7 +259,18 @@ namespace Pepi
             if (o.Is != "") return;
             if (o.Acik) { Hata(o.Id, o.Ad + " açık. Önce oyunu kapat."); return; }
             string once = "";
-            await Dene(o, () => Kutuphane.Kur(o, () => { bool d = o.Is != once || o.Indi == 0; once = o.Is; Durum(d); }));
+            await Kilitli(o, () => Kutuphane.Kur(o, () => { bool d = o.Is != once || o.Indi == 0; once = o.Is; Durum(d); }));
+        }
+
+        // Kendi exe'si olan oyun client dışında da açılmış olabilir.
+        async Task Kilitli(Oyun o, Func<Task> f)
+        {
+            if (o.Exe == null) { await Dene(o, f); return; }
+            using (var k = Kutuphane.Kilitle(o))
+            {
+                if (k == null) { o.Acik = true; Durum(true); Hata(o.Id, o.Ad + " açık. Önce oyunu kapat."); return; }
+                await Dene(o, f);
+            }
         }
 
         async Task Dene(Oyun o, Func<Task> f)
@@ -274,9 +292,18 @@ namespace Pepi
                 string exe = Kutuphane.DriveExe();
                 using (Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) })) { }
             }
+            else if (o.Exe != null)
+            {
+                // Zaten açıksa ikinci exe, açık olan pencereyi öne getirip kapanır.
+                bool acikti = Kutuphane.ExeAcik(o);
+                if (!acikti) Kutuphane.ExeKoy(o);
+                string ek = "--veri \"" + Program.Veri + "\" --hizli" + (adres != null && adres.IndexOf('"') < 0 ? " --adres \"" + adres + "\"" : "");
+                var s = Process.Start(new ProcessStartInfo(Kutuphane.ExeYolu(o), ek) { UseShellExecute = false, WorkingDirectory = Kutuphane.OyunKlasoru });
+                if (acikti) s.Dispose(); else o.Surec = s;
+            }
             else
             {
-                p = new OyunPenceresi(this, o, adres ?? o.Adres);
+                p = new OyunPenceresi(this, o, adres ?? o.Adres, true);
                 acik[o.Id] = p;
                 p.FormClosed += delegate { acik.Remove(o.Id); o.Acik = false; GeriGel(); Durum(true); };
                 p.Show();
@@ -295,7 +322,9 @@ namespace Pepi
             {
                 switch (k)
                 {
-                    case "hazir": hazir = true; Kutuphane.Bul("drive").Acik = Kutuphane.DriveAcik(); Durum(true); saat.Start(); Bak(); break;
+                    case "hazir": hazir = true; Kutuphane.Bul("drive").Acik = Kutuphane.DriveAcik();
+                        foreach (var y in Kutuphane.Oyunlar) if (y.Exe != null) y.Acik = Kutuphane.ExeAcik(y);
+                        Durum(true); saat.Start(); Bak(); break;
                     case "yenile": Bak(); break;
                     case "surukle": ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); break;
                     case "ustten": ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)12, IntPtr.Zero); break;
@@ -308,9 +337,16 @@ namespace Pepi
                     case "sil":
                         if (o == null || o.Is != "") break;
                         if (o.Acik) { Hata(o.Id, o.Ad + " açık. Önce oyunu kapat."); break; }
-                        await Dene(o, () => Kutuphane.Sil(o, () => Durum(true)));
+                        await Kilitli(o, () => Kutuphane.Sil(o, () => Durum(true)));
+                        if (o.Exe != null && Kutuphane.Kurulu(o) == null && KisayolHedefi(o.Exe) == Kutuphane.ExeYolu(o)) File.Delete(KisayolYolu(o.Exe));
                         break;
                     case "klasorAc":
+                        if (o != null && o.Exe != null && Kutuphane.Kurulu(o) != null)
+                        {
+                            if (!o.Acik) Kutuphane.ExeKoy(o);
+                            Process.Start("explorer.exe", "/select,\"" + Kutuphane.ExeYolu(o) + "\"");
+                            break;
+                        }
                         string yol = o == null ? Kutuphane.OyunKlasoru : o.Program ? Path.GetDirectoryName(Kutuphane.DriveExe() ?? "") : Kutuphane.Klasor(o);
                         if (o == null) Directory.CreateDirectory(yol);
                         if (Directory.Exists(yol)) Process.Start("explorer.exe", "\"" + yol + "\"");
@@ -318,10 +354,21 @@ namespace Pepi
                     case "klasorSec":
                         if (Kutuphane.Oyunlar.Any(y => !y.Program && (y.Is != "" || y.Acik))) { Hata(null, "Klasörü değiştirmek için önce oyunları kapat ve indirmelerin bitmesini bekle."); break; }
                         using (var s = new FolderBrowserDialog { Description = "Oyunlar nereye kurulsun? Seçtiğin yere PEPI Oyunları klasörü açılır.", ShowNewFolderButton = true })
-                            if (s.ShowDialog(this) == DialogResult.OK) await Dene(null, () => Kutuphane.Tasi(s.SelectedPath));
+                            if (s.ShowDialog(this) == DialogResult.OK) await Dene(null, async () =>
+                                {
+                                    var tasinan = Kutuphane.Oyunlar.Where(z => z.Exe != null && KisayolHedefi(z.Exe) == Kutuphane.ExeYolu(z)).ToArray();
+                                    await Kutuphane.Tasi(s.SelectedPath);
+                                    foreach (var t in tasinan) Kisayol(t.Exe, Kutuphane.ExeYolu(t));
+                                });
                         break;
                     case "ayar": if (deger == "otomatik" || deger == "kucult") { Kutuphane.AyarYaz(deger, !Kutuphane.AyarAcik(deger)); Durum(true); } break;
                     case "masaustu": Masaustu(); Gonder(new { tur = "tamam", mesaj = "Masaüstüne PEPI Client kısayolu kondu." }); break;
+                    case "kisayol":
+                        if (o == null || o.Exe == null || Kutuphane.Kurulu(o) == null) break;
+                        if (!o.Acik) Kutuphane.ExeKoy(o);
+                        Kisayol(o.Exe, Kutuphane.ExeYolu(o));
+                        Gonder(new { tur = "tamam", mesaj = "Masaüstüne " + o.Ad + " kısayolu kondu." });
+                        break;
                     case "disari": Ortak.DisariAc(deger); break;
                 }
             }
@@ -329,15 +376,40 @@ namespace Pepi
         }
 
         // Programı kalıcı yerine kopyalar, kısayolu oraya verir. İndirildiği klasör silinse de çalışır.
+        static string Yerlesik { get { return Path.Combine(Program.Veri, "PEPI Client.exe"); } }
         static void Masaustu()
         {
-            string hedef = Path.Combine(Program.Veri, "PEPI Client.exe");
-            if (!string.Equals(hedef, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) File.Copy(Application.ExecutablePath, hedef, true);
+            if (!string.Equals(Yerlesik, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) File.Copy(Application.ExecutablePath, Yerlesik, true);
+            Kisayol("PEPI Client", Yerlesik);
+        }
+
+        // Yeni indirilen client açılınca, kısayolun gösterdiği eski kopya da yenilenir.
+        static void YerlesigiYenile()
+        {
+            try
+            {
+                if (!File.Exists(Yerlesik) || string.Equals(Yerlesik, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return;
+                if (new Version(FileVersionInfo.GetVersionInfo(Yerlesik).FileVersion) < new Version(Application.ProductVersion)) File.Copy(Application.ExecutablePath, Yerlesik, true);
+            }
+            catch { }
+        }
+
+        static string KisayolYolu(string ad) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ad + ".lnk"); }
+        static dynamic KisayolAc(string ad)
+        {
             dynamic kabuk = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            dynamic l = kabuk.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PEPI Client.lnk"));
+            return kabuk.CreateShortcut(KisayolYolu(ad));
+        }
+        static string KisayolHedefi(string ad)
+        {
+            if (!File.Exists(KisayolYolu(ad))) return null;
+            try { return (string)KisayolAc(ad).TargetPath; } catch { return null; }
+        }
+        static void Kisayol(string ad, string hedef)
+        {
+            dynamic l = KisayolAc(ad);
             l.TargetPath = hedef;
-            l.WorkingDirectory = Program.Veri;
-            l.Description = "PEPI oyunları";
+            l.WorkingDirectory = Path.GetDirectoryName(hedef);
             l.Save();
         }
 
@@ -356,11 +428,14 @@ namespace Pepi
         readonly AnaPencere ana;
         readonly Oyun oyun;
         readonly string adres;
+        readonly bool hizli;
+        Yukleme yukleme;
         bool tam;
 
-        public OyunPenceresi(AnaPencere a, Oyun o, string url)
+        // a boşsa pencere kendi exe'sinde, client olmadan çalışıyordur.
+        public OyunPenceresi(AnaPencere a, Oyun o, string url, bool cabuk)
         {
-            ana = a; oyun = o; adres = url;
+            ana = a; oyun = o; adres = url; hizli = cabuk;
             Text = o.Ad;
             Icon = Ortak.Simge();
             BackColor = Color.FromArgb(28, 16, 80);
@@ -370,6 +445,43 @@ namespace Pepi
             WindowState = FormWindowState.Maximized;
             Controls.Add(web);
             web.KeyDown += (s, e) => { if (e.KeyCode == Keys.F11) { e.Handled = true; TamEkran(!tam); } };
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (ana == null && m.Msg == Program.GosterMesaji && m.Msg != 0) OneGel();
+            base.WndProc(ref m);
+        }
+
+        void LinkAc(string url) { if (ana != null) ana.LinkAc(url); else Ortak.DisariAc(url); }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (ana == null && oyun.Iptal != null) oyun.Iptal.Cancel();
+            base.OnFormClosing(e);
+        }
+
+        // Kendi exe'sinde: oyun yoksa indirir, varsa yenisine bakar. Hat yavaşsa eldeki sürümle açılır.
+        async Task Hazirla()
+        {
+            bool kurulu = Kutuphane.Kurulu(oyun) != null;
+            yukleme = new Yukleme(oyun) { Dock = DockStyle.Fill };
+            Controls.Add(yukleme);
+            yukleme.BringToFront();
+            if (kurulu && (hizli || !Kutuphane.AyarAcik("otomatik"))) return;
+            if (kurulu)
+            {
+                var bak = Kutuphane.SurumeBak(oyun);
+                if (await Task.WhenAny(bak, Task.Delay(5000)) != bak || !Kutuphane.GuncellemeVar(oyun, Kutuphane.Kurulu(oyun))) return;
+            }
+            while (true)
+            {
+                string hata;
+                try { await Kutuphane.Kur(oyun, yukleme.Tazele); return; }
+                catch (PepiHatasi h) { hata = h.Message; }
+                if (Kutuphane.Kurulu(oyun) != null) return;
+                if (IsDisposed || MessageBox.Show(this, hata, Text, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) throw new OperationCanceledException();
+            }
         }
 
         public void OneGel() { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Maximized; Activate(); }
@@ -387,6 +499,8 @@ namespace Pepi
             base.OnLoad(e);
             try
             {
+                if (ana == null) await Hazirla();
+                if (IsDisposed) return;
                 await web.EnsureCoreWebView2Async(await Ortak.Ortam());
                 var c = web.CoreWebView2;
                 c.Settings.IsStatusBarEnabled = false;
@@ -399,16 +513,52 @@ namespace Pepi
                     string d = Kutuphane.DosyaBul(oyun, a.Request.Uri);
                     Ortak.Cevapla(c, a, d == null ? null : File.ReadAllBytes(d), d ?? "", "");
                 };
-                c.NavigationStarting += (s, a) => { if (!a.Uri.StartsWith(oyun.Adres, StringComparison.OrdinalIgnoreCase)) { a.Cancel = true; ana.LinkAc(a.Uri); } };
-                c.NewWindowRequested += (s, a) => { a.Handled = true; ana.LinkAc(a.Uri); };
+                c.NavigationStarting += (s, a) => { if (!a.Uri.StartsWith(oyun.Adres, StringComparison.OrdinalIgnoreCase)) { a.Cancel = true; LinkAc(a.Uri); } };
+                c.NewWindowRequested += (s, a) => { a.Handled = true; LinkAc(a.Uri); };
                 c.PermissionRequested += (s, a) => { a.State = a.PermissionKind == CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Default; };
                 c.ContainsFullScreenElementChanged += (s, a) => TamEkran(c.ContainsFullScreenElement);
                 c.WindowCloseRequested += (s, a) => Close();
+                if (yukleme != null) c.DOMContentLoaded += (s, a) => { if (yukleme != null) { yukleme.Dispose(); yukleme = null; web.Focus(); } };
                 c.Navigate(adres);
                 web.Focus();
             }
             catch (ObjectDisposedException) { }
-            catch (Exception h) { MessageBox.Show(this, oyun.Ad + " açılamadı.\n\n" + h.Message, "PEPI Client", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }
+            catch (OperationCanceledException) { if (!IsDisposed) Close(); }
+            catch (Exception h) { MessageBox.Show(this, oyun.Ad + " açılamadı.\n\n" + h.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }
+        }
+    }
+
+    // Oyunun kendi exe'sinde indirme ve güncelleme ekranı.
+    class Yukleme : Control
+    {
+        readonly Oyun oyun;
+        public Yukleme(Oyun o)
+        {
+            oyun = o;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.FromArgb(28, 16, 80);
+        }
+
+        public void Tazele() { if (!IsDisposed) Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            float o = g.DpiX / 96f, en = Math.Min(460 * o, Width * .8f), x = (Width - en) / 2, y = Height / 2f;
+            bool iniyor = oyun.Is == "indiriyor" && oyun.Toplam > 0;
+            string yazi = iniyor ? "İndiriliyor, %" + oyun.Indi * 100 / oyun.Toplam : oyun.Is == "indiriyor" && oyun.Indi > 0 ? "İndiriliyor, " + (oyun.Indi >> 20) + " MB" : oyun.Is == "kuruyor" ? "Kuruluyor" : oyun.Is != "" ? "Dosyalara bakılıyor" : "Açılıyor";
+            using (var buyuk = new Font("Segoe UI", 30, FontStyle.Bold))
+            using (var kucuk = new Font("Segoe UI", 12))
+            using (var gunes = new SolidBrush(Color.FromArgb(255, 162, 95)))
+            using (var bos = new SolidBrush(Color.FromArgb(77, 52, 196)))
+            using (var sis = new SolidBrush(Color.FromArgb(207, 195, 255)))
+            {
+                g.DrawString(oyun.Ad, buyuk, Brushes.White, x - 6 * o, y - 74 * o);
+                g.FillRectangle(bos, x, y, en, 14 * o);
+                if (iniyor) g.FillRectangle(gunes, x, y, en * oyun.Indi / oyun.Toplam, 14 * o);
+                g.DrawString(yazi, kucuk, sis, x - 2 * o, y + 22 * o);
+            }
         }
     }
 }

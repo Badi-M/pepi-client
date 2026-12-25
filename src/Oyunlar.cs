@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -12,6 +13,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+using System.Xml.Linq;
 using Microsoft.Win32;
 
 namespace Pepi
@@ -21,7 +23,9 @@ namespace Pepi
     class Oyun
     {
         public string Id, Ad, Repo, Adres;
-        public bool Program;                 // true: Windows programı (.exe), false: tek sayfalık web oyunu
+        public bool Program;                 // true: kendi kurulumu olan Windows programı, false: web oyunu
+        public string Exe;                   // web oyununun kendi exe'si varsa adı
+        public Process Surec;                // client'ın açtığı exe
         // çalışma anı
         public string YeniSurum, YeniTarih;  // GitHub'daki son sürüm
         public string Is = "";               // "", "indiriyor", "kuruyor", "siliyor"
@@ -40,7 +44,7 @@ namespace Pepi
     static class Kutuphane
     {
         public static readonly Oyun[] Oyunlar = {
-            new Oyun { Id = "arena", Ad = "Arena Game", Repo = "yagizdas/arena_game", Adres = "https://yagizdas.github.io/arena_game/" },
+            new Oyun { Id = "arena", Ad = "Arena Game", Repo = "yagizdas/arena_game", Adres = "https://yagizdas.github.io/arena_game/", Exe = "Arena Game" },
             new Oyun { Id = "drive", Ad = "PEPI: Drive", Repo = "yagizdas/pepi-drive", Adres = "https://yagizdas.github.io/pepi-drive/", Program = true },
             new Oyun { Id = "cark", Ad = "Son Kalan", Repo = "Badi-M/Sona-Kalan-Bana-Kal-r", Adres = "https://badi-m.github.io/Sona-Kalan-Bana-Kal-r/" },
             new Oyun { Id = "gg", Ad = "PEPI.GG", Repo = "Badi-M/MEMO-GG", Adres = "https://badi-m.github.io/MEMO-GG/" }
@@ -77,6 +81,34 @@ namespace Pepi
             get { object v; return Ayar.TryGetValue("klasor", out v) && v is string ? (string)v : Path.Combine(Program.Veri, "oyunlar"); }
         }
         public static string Klasor(Oyun o) { return Path.Combine(OyunKlasoru, o.Id); }
+
+        // ---- oyunun kendi exe'si ----
+        // Exe client'ın içinde gelir, oyunla birlikte klasöre konur. Dosyaları client ile paylaşır.
+        public static string ExeYolu(Oyun o) { return Path.Combine(OyunKlasoru, o.Exe + ".exe"); }
+        public static void ExeKoy(Oyun o)
+        {
+            if (o.Exe == null) return;
+            byte[] b = Pepi.Program.Kaynak("exe/" + o.Exe + ".exe");
+            string yol = ExeYolu(o);
+            if (b == null || (File.Exists(yol) && File.ReadAllBytes(yol).SequenceEqual(b))) return;
+            Directory.CreateDirectory(OyunKlasoru);
+            File.WriteAllBytes(yol, b);
+        }
+        // Oyun açıkken ya da dosyaları değişirken bu dosya kilitli durur, client ile exe birbirinin işini bozmaz.
+        public static FileStream Kilitle(Oyun o)
+        {
+            try { return new FileStream(Path.Combine(Pepi.Program.Veri, o.Id + ".kilit"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) { return null; }
+        }
+        public static bool ExeAcik(Oyun o)
+        {
+            if (o.Surec != null)
+            {
+                if (!o.Surec.HasExited) return true;
+                o.Surec.Dispose(); o.Surec = null;
+            }
+            using (var k = Kilitle(o)) return k == null;
+        }
 
         // ---- kurulu mu ----
         public static Kurulum Kurulu(Oyun o)
@@ -155,7 +187,9 @@ namespace Pepi
         }
 
         // ---- ağ ----
-        // Cevaplar diske yazılır. Değişmeyen cevap GitHub'ın saatlik sınırından düşmez, internet yokken de son bilinen görünür.
+        // Cevaplar diske yazılır, internet yokken son bilinen görünür.
+        // api.github.com girişsiz saatte 60 istek verir. O yüzden sürüm ve notlar sınırı olmayan github.com sayfalarından okunur,
+        // api sadece kurarken kullanılır ve o da cevap vermezse yedek yol vardır.
         public class Cevap { public string Metin; public bool Canli; }
 
         static string OnbellekYolu(string url)
@@ -209,27 +243,52 @@ namespace Pepi
         // Son sürümü öğrenir, yama notları için commit listesini döndürür.
         public static async Task<Cevap> SurumeBak(Oyun o)
         {
-            var c = await Metin(Api(o, "commits?per_page=60"));
-            if (c.Metin != null && !o.Program)
-            {
-                var l = Dizi(c.Metin);
-                if (l.Length > 0) { o.YeniSurum = Yazi(l[0], "sha"); o.YeniTarih = Yazi(l[0], "commit", "committer", "date"); }
-            }
-            if (o.Program)
-            {
-                var r = await Metin(Api(o, "releases/latest"));
-                if (r.Metin != null)
+            var c = await Metin("https://github.com/" + o.Repo + "/commits/main.atom");
+            var l = new List<object>();
+            if (c.Metin != null)
+                try
                 {
-                    var j = Json.DeserializeObject(r.Metin);
-                    o.YeniSurum = (Yazi(j, "tag_name") ?? "").TrimStart('v');
-                    o.YeniTarih = Yazi(j, "published_at");
+                    XNamespace a = "http://www.w3.org/2005/Atom";
+                    foreach (var x in XDocument.Parse(c.Metin).Root.Elements(a + "entry"))
+                    {
+                        string sha = ((string)x.Element(a + "id") ?? "").Split('/').Last(), tarih = (string)x.Element(a + "updated");
+                        if (!Regex.IsMatch(sha, "^[0-9a-f]{40,64}$")) continue;
+                        // Başlık uzunsa kısaltılmış gelir, tam yazı içerikte.
+                        string tam = WebUtility.HtmlDecode(Regex.Replace((string)x.Element(a + "content") ?? "", "<[^>]*>", "")).Trim();
+                        if (tam == "") tam = ((string)x.Element(a + "title") ?? "").Trim();
+                        if (l.Count == 0 && !o.Program) { o.YeniSurum = sha; o.YeniTarih = tarih; }
+                        l.Add(new { sha, commit = new { message = tam, committer = new { date = tarih } } });
+                    }
                 }
-            }
-            return c;
+                catch (System.Xml.XmlException) { c.Canli = false; }
+            if (o.Program)
+                try
+                {
+                    // Bu adres son sürümün sayfasına yönlendirir, sürüm numarası adresin sonunda.
+                    using (var sure = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                    using (var r = await Http.GetAsync("https://github.com/" + o.Repo + "/releases/latest", HttpCompletionOption.ResponseHeadersRead, sure.Token))
+                    {
+                        var m = Regex.Match(r.RequestMessage.RequestUri.AbsolutePath, "/releases/tag/v?([0-9.]+)$");
+                        if (m.Success) o.YeniSurum = m.Groups[1].Value;
+                    }
+                }
+                catch (HttpRequestException) { }
+                catch (OperationCanceledException) { }
+            return new Cevap { Metin = l.Count > 0 ? Json.Serialize(l) : null, Canli = c.Canli };
         }
 
         // Dosyayı parça parça indirir, inen her parçayı haber verir.
+        // Parçalar arka planda gelir, ekrana saniyede en çok 10 kez haber verilir. Yoksa pencereyi çizmek indirmeyi yavaşlatır.
         static async Task Indir(string url, string hedef, Action<int> geldi, CancellationToken dur)
+        {
+            int gelen = 0;
+            var indirme = Task.Run(() => Akit(url, hedef, n => Interlocked.Add(ref gelen, n), dur));
+            while (await Task.WhenAny(indirme, Task.Delay(100)) != indirme) geldi(Interlocked.Exchange(ref gelen, 0));
+            await indirme;
+            geldi(Interlocked.Exchange(ref gelen, 0));
+        }
+
+        static async Task Akit(string url, string hedef, Action<int> geldi, CancellationToken dur)
         {
             using (var c = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, dur))
             {
@@ -288,7 +347,7 @@ namespace Pepi
             try
             {
                 if (o.Program) await DriveKur(o, haber, o.Iptal.Token);
-                else await WebKur(o, haber, o.Iptal.Token);
+                else { await WebKur(o, haber, o.Iptal.Token); ExeKoy(o); }
             }
             catch (HttpRequestException) { throw new PepiHatasi("GitHub'a ulaşılamadı. İnternetini kontrol edip tekrar dene."); }
             finally { o.Is = ""; o.Iptal.Dispose(); o.Iptal = null; haber(); }
@@ -300,7 +359,7 @@ namespace Pepi
             if (!cevap.Canli || o.YeniSurum == null) throw new PepiHatasi("GitHub'a ulaşılamadı. İnternetini kontrol edip tekrar dene.");
             string surum = o.YeniSurum, tarih = o.YeniTarih;
             var agac = await Metin(Api(o, "git/trees/" + surum + "?recursive=1"));
-            if (agac.Metin == null) throw new PepiHatasi("Dosya listesi alınamadı. Biraz sonra tekrar dene.");
+            if (agac.Metin == null) { await ZipKur(o, surum, tarih, haber, dur); return; }
 
             string hedef = Klasor(o), yeni = hedef + ".yeni";
             var eski = Kurulu(o);
@@ -311,8 +370,7 @@ namespace Pepi
                 if (Yazi(x, "type") != "blob") continue;
                 string yol = Yazi(x, "path");
                 if (Gereksiz.IsMatch(yol)) continue;
-                if (yol.IndexOfAny(new[] { ':', '\\' }) >= 0 || !Path.GetFullPath(Path.Combine(yeni, yol)).StartsWith(kok, StringComparison.OrdinalIgnoreCase))
-                    throw new PepiHatasi("Repoda güvenli olmayan bir dosya adı var: " + yol);
+                YolGuvenli(kok, yol);
                 liste.Add(Tuple.Create(yol, Yazi(x, "sha"), Convert.ToInt64(((Dictionary<string, object>)x)["size"])));
             }
             if (!liste.Any(x => x.Item1 == "index.html")) throw new PepiHatasi("Repoda index.html yok, oyun kurulamadı.");
@@ -346,28 +404,88 @@ namespace Pepi
                     if (GitOzeti(d) != x.Item2) throw new PepiHatasi("İnen dosya bozuk çıktı (" + x.Item1 + "). Tekrar dene.");
                 }
                 o.Is = "kuruyor"; haber();
-                File.WriteAllText(Path.Combine(yeni, Kunye), Json.Serialize(new Kurulum
-                {
-                    Surum = surum, Tarih = tarih, Boyut = liste.Sum(x => x.Item3), Dosyalar = liste.ToDictionary(x => x.Item1, x => x.Item2)
-                }));
-                if (Directory.Exists(hedef)) KlasorSil(hedef);
-                Directory.Move(yeni, hedef);
+                Yerlestir(yeni, hedef, new Kurulum { Surum = surum, Tarih = tarih, Boyut = liste.Sum(x => x.Item3), Dosyalar = liste.ToDictionary(x => x.Item1, x => x.Item2) });
             }
             finally { try { if (Directory.Exists(yeni)) Directory.Delete(yeni, true); } catch { } }
+        }
+
+        static void YolGuvenli(string kok, string yol)
+        {
+            if (yol.IndexOfAny(new[] { ':', '\\' }) >= 0 || !Path.GetFullPath(Path.Combine(kok, yol)).StartsWith(kok, StringComparison.OrdinalIgnoreCase))
+                throw new PepiHatasi("Repoda güvenli olmayan bir dosya adı var: " + yol);
+        }
+
+        static void Yerlestir(string yeni, string hedef, Kurulum k)
+        {
+            File.WriteAllText(Path.Combine(yeni, Kunye), Json.Serialize(k));
+            if (Directory.Exists(hedef)) KlasorSil(hedef);
+            Directory.Move(yeni, hedef);
+        }
+
+        // Yedek yol: dosya listesi alınamazsa reponun tamamı ZIP olarak iner, gerekenler çıkarılır.
+        static async Task ZipKur(Oyun o, string surum, string tarih, Action haber, CancellationToken dur)
+        {
+            string hedef = Klasor(o), yeni = hedef + ".yeni", zip = Path.Combine(Program.Veri, "indirilen", o.Id + ".zip");
+            string kok = Path.GetFullPath(yeni) + Path.DirectorySeparatorChar;
+            YerVarMi(OyunKlasoru, 150L << 20);
+            try
+            {
+                await Indir("https://codeload.github.com/" + o.Repo + "/zip/" + surum, zip, n => { o.Indi += n; haber(); }, dur);
+                o.Is = "kuruyor"; haber();
+                await Task.Run(() =>
+                {
+                    if (Directory.Exists(yeni)) Directory.Delete(yeni, true);
+                    Directory.CreateDirectory(yeni);
+                    var k = new Kurulum { Surum = surum, Tarih = tarih, Dosyalar = new Dictionary<string, string>() };
+                    using (var z = ZipFile.OpenRead(zip))
+                        foreach (var x in z.Entries)
+                        {
+                            // İlk klasör reponun adı.
+                            string yol = x.FullName.Substring(x.FullName.IndexOf('/') + 1);
+                            if (yol == "" || yol.EndsWith("/") || Gereksiz.IsMatch(yol)) continue;
+                            YolGuvenli(kok, yol);
+                            string d = Path.Combine(yeni, yol);
+                            Directory.CreateDirectory(Path.GetDirectoryName(d));
+                            x.ExtractToFile(d);
+                            k.Dosyalar[yol] = GitOzeti(d);
+                            k.Boyut += x.Length;
+                        }
+                    if (!k.Dosyalar.ContainsKey("index.html")) throw new PepiHatasi("Repoda index.html yok, oyun kurulamadı.");
+                    Yerlestir(yeni, hedef, k);
+                });
+            }
+            catch (InvalidDataException) { throw new PepiHatasi("İnen dosya bozuk çıktı. Tekrar dene."); }
+            finally
+            {
+                try { File.Delete(zip); } catch { }
+                try { if (Directory.Exists(yeni)) Directory.Delete(yeni, true); } catch { }
+            }
         }
 
         static async Task DriveKur(Oyun o, Action haber, CancellationToken dur)
         {
             if (DriveAcik()) throw new PepiHatasi("PEPI: Drive açık. Önce oyunu kapat.");
             await SurumeBak(o);
+            string url = null, ozet = null;
             var r = await Metin(Api(o, "releases/latest"));
-            if (!r.Canli || r.Metin == null) throw new PepiHatasi("GitHub'a ulaşılamadı. İnternetini kontrol edip tekrar dene.");
-            var varlik = ((object[])((Dictionary<string, object>)Json.DeserializeObject(r.Metin))["assets"]).FirstOrDefault(x => Yazi(x, "name") == DriveKurulum) as Dictionary<string, object>;
-            string url = Yazi(varlik, "browser_download_url"), ozet = Yazi(varlik, "digest");
+            if (r.Canli && r.Metin != null)
+            {
+                var varlik = ((object[])((Dictionary<string, object>)Json.DeserializeObject(r.Metin))["assets"]).FirstOrDefault(x => Yazi(x, "name") == DriveKurulum) as Dictionary<string, object>;
+                url = Yazi(varlik, "browser_download_url"); ozet = Yazi(varlik, "digest");
+                if (varlik != null) o.Toplam = Convert.ToInt64(varlik["size"]);
+            }
+            else if (o.YeniSurum != null)
+            {
+                // Yedek yol: aynı bilgi sürüm sayfasındaki dosya listesinde de yazar. Boyut orada yuvarlak olduğu için yüzde gösterilmez.
+                var s = await Metin("https://github.com/" + o.Repo + "/releases/expanded_assets/v" + o.YeniSurum);
+                string yol = "/" + o.Repo + "/releases/download/v" + o.YeniSurum + "/" + DriveKurulum;
+                int i = s.Metin == null ? -1 : s.Metin.IndexOf(yol, StringComparison.OrdinalIgnoreCase);
+                var m = i < 0 ? Match.Empty : Regex.Match(s.Metin.Substring(i).Split(new[] { "</li>" }, StringSplitOptions.None)[0], "sha256:[0-9a-f]{64}");
+                if (m.Success) { url = "https://github.com" + yol; ozet = m.Value; }
+            }
+            else throw new PepiHatasi("GitHub'a ulaşılamadı. İnternetini kontrol edip tekrar dene.");
             if (url == null || ozet == null || !ozet.StartsWith("sha256:") || !url.StartsWith("https://github.com/" + o.Repo + "/", StringComparison.OrdinalIgnoreCase))
-                throw new PepiHatasi("Son sürümde " + DriveKurulum + " bulunamadı.");
-            o.Toplam = Convert.ToInt64(varlik["size"]);
-            YerVarMi(Program.Veri, o.Toplam * 5);
+                throw new PepiHatasi("Son sürümde " + DriveKurulum + " bulunamadı.");            YerVarMi(Program.Veri, Math.Max(o.Toplam, 110L << 20) * 5);
             haber();
 
             string dosya = Path.Combine(Program.Veri, "indirilen", DriveKurulum);
@@ -398,7 +516,7 @@ namespace Pepi
             o.Is = "siliyor"; haber();
             try
             {
-                if (!o.Program) { string k = Klasor(o); await Task.Run(() => KlasorSil(k)); return; }
+                if (!o.Program) { string k = Klasor(o); await Task.Run(() => { if (o.Exe != null) File.Delete(ExeYolu(o)); KlasorSil(k); }); return; }
                 if (DriveAcik()) throw new PepiHatasi("PEPI: Drive açık. Önce oyunu kapat.");
                 string kaldir;
                 using (var a = DriveKaydi()) kaldir = a == null ? null : TirnakIci(a.GetValue("UninstallString") as string);
@@ -408,6 +526,7 @@ namespace Pepi
                 for (int i = 0; i < 90 && DriveExe() != null; i++) await Task.Delay(1000);
                 if (DriveExe() != null) throw new PepiHatasi("Oyun kaldırılamadı. Windows Ayarlar > Uygulamalar'dan dene.");
             }
+            catch (UnauthorizedAccessException) { throw new PepiHatasi("Dosyalara erişilemedi, silinemedi. Oyunu kapatıp tekrar dene."); }
             catch (IOException) { throw new PepiHatasi("Dosyalar kullanımda, silinemedi. Oyunu kapatıp tekrar dene."); }
             finally { o.Is = ""; haber(); }
         }
@@ -434,7 +553,11 @@ namespace Pepi
                 }
             });
             AyarYaz("klasor", yeni);
-            await Task.Run(() => { foreach (var o in kurulu) try { KlasorSil(Path.Combine(eski, o.Id)); } catch { } });
+            await Task.Run(() =>
+            {
+                foreach (var o in kurulu)
+                    try { ExeKoy(o); if (o.Exe != null) File.Delete(Path.Combine(eski, o.Exe + ".exe")); KlasorSil(Path.Combine(eski, o.Id)); } catch { }
+            });
         }
 
         // Oyunun gerçek adresine gelen isteğe diskteki dosyayı bulur.

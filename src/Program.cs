@@ -15,10 +15,15 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+#if ARENA
+[assembly: AssemblyTitle("Arena Game")]
+[assembly: AssemblyProduct("Arena Game")]
+#else
 [assembly: AssemblyTitle("PEPI Client")]
 [assembly: AssemblyProduct("PEPI Client")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+#endif
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace Pepi
@@ -27,30 +32,45 @@ namespace Pepi
     {
         public static string Veri;
         public static int GosterMesaji;
+        // Aynı kod iki program olur: PEPI Client ve tek başına açılan Arena Game (ARENA ile derlenince).
+#if ARENA
+        const string Ad = "Arena Game", Kimlik = "PepiArena";
+        static string adres;
+        static bool hizli;
+        static FileStream oyunKilidi;
+#else
+        const string Ad = "PEPI Client", Kimlik = "PepiClient";
+#endif
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string s);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+
+        [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int p);
 
         [STAThread]
         static void Main(string[] args)
         {
             Veri = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PEPI Client");
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--veri") Veri = Path.GetFullPath(args[i + 1]);
+#if ARENA
+            for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--adres") adres = args[i + 1];
+            hizli = args.Contains("--hizli");
+#endif
 
             string anahtar;
             using (var sha = SHA1.Create()) anahtar = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(Veri.ToLowerInvariant()))).Replace("-", "");
-            GosterMesaji = RegisterWindowMessage("PepiClientGoster" + anahtar);
+            GosterMesaji = RegisterWindowMessage(Kimlik + "Goster" + anahtar);
             bool ilk;
-            using (var kilit = new Mutex(true, "PepiClient" + anahtar, out ilk))
+            using (var kilit = new Mutex(true, Kimlik + anahtar, out ilk))
             {
-                if (!ilk) { PostMessage((IntPtr)0xffff, GosterMesaji, IntPtr.Zero, IntPtr.Zero); return; }
+                if (!ilk) { AllowSetForegroundWindow(-1); PostMessage((IntPtr)0xffff, GosterMesaji, IntPtr.Zero, IntPtr.Zero); return; }
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 ServicePointManager.DefaultConnectionLimit = 8;
                 AppDomain.CurrentDomain.AssemblyResolve += Coz;
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 try { Baslat(); }
-                catch (Exception e) { MessageBox.Show("PEPI Client açılamadı.\n\n" + e.Message, "PEPI Client", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception e) { MessageBox.Show(Ad + " açılamadı.\n\n" + e.Message, Ad, MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
 
@@ -64,7 +84,17 @@ namespace Pepi
             byte[] icerik = Kaynak("lib/WebView2Loader.dll");
             if (!File.Exists(yukleyici) || new FileInfo(yukleyici).Length != icerik.Length) File.WriteAllBytes(yukleyici, icerik);
             Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(bin);
+#if ARENA
+            Kutuphane.AyarOku();
+            var o = Kutuphane.Bul("arena");
+            // Client o sırada oyunu indiriyor ya da siliyorsa bitmesini kısa süre bekle.
+            for (int i = 0; i < 40 && (oyunKilidi = Kutuphane.Kilitle(o)) == null; i++) Thread.Sleep(250);
+            if (oyunKilidi == null) throw new PepiHatasi("PEPI Client şu an Arena Game dosyalarıyla uğraşıyor. Bitince tekrar aç.");
+            bool uygun = adres != null && adres.StartsWith(o.Adres, StringComparison.OrdinalIgnoreCase);
+            Application.Run(new OyunPenceresi(null, o, uygun ? adres : o.Adres, hizli));
+#else
             Application.Run(new AnaPencere());
+#endif
         }
 
         static Assembly Coz(object o, ResolveEventArgs e)
