@@ -1,0 +1,25 @@
+# v1.2.3 gibi bir etiket pushlanınca exe'yi derler ve yeni sürüm olarak yayınlar. Sürüm yazısı surum.md dosyasından gelir.
+name: Yeni sürüm
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  yayinla:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle
+        shell: pwsh
+        run: |
+          ./derle.ps1
+          Copy-Item 'PEPI Client.exe' 'PEPI-Client.exe'
+          $v = (Get-Item 'PEPI-Client.exe').VersionInfo.FileVersion
+          if ("v$v" -ne "$env:GITHUB_REF_NAME.0") { throw "Etiket $env:GITHUB_REF_NAME ama exe $v. src/Program.cs içindeki sürümü düzelt." }
+      - name: Yayınla
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME 'PEPI-Client.exe' --verify-tag --title "PEPI Client $($env:GITHUB_REF_NAME.Substring(1))" --notes-file surum.md
