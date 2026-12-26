@@ -14,7 +14,7 @@ const OYUN = {
   },
   drive: {
     ad: "PEPI: Drive", resim: "img/drive.webp",
-    giris: "Tek yol, tek hurda araba, ortada kimse yok. Arabayı çalıştır, yolu inşa eden dev makineye yetiş.",
+    giris: "Tek yol, tek hurda araba, ortada kimse yok. Arabayı çalıştır, yolun nereye çıktığını kendin gör.",
     oz: ["Tek başına ya da altı kişiye kadar: oda aç, beş harflik kodu arkadaşına ver", "Boş binaları yağmala, arabanı onar, hurda kaynakla", "Windows programı olarak kurulur, oyunun içi kendini günceller", "Oyunun dili İngilizce"],
     tus: [["W A S D", "Yürü, arabada sür"], ["F", "Arabaya bin, in"], ["E", "Arabada basılı tut: motoru çalıştır"], ["Sol tık", "Tut, çek, kullan"], ["Sağ tık", "Fırlat ya da nişan al"], ["1 - 4", "Cepler"], ["T", "Bagaja koy, emniyet kemeri"], ["F11", "Tam ekran"]]
   },
@@ -67,6 +67,22 @@ const patchOku = l => (Array.isArray(l) ? l : []).map((p, i) => {
 }).filter(Boolean);
 
 const BOS = /^(merge\b|add files via upload|rename |delete |create |update readme)/i;
+/* PEPI: Drive'ın commit başlıkları olduğu gibi gösterilmez, oyunun sonunu ele veriyorlar. Her başlık genel bir cümleye çevrilir, aynı cümle bir günde bir kere yazılır. */
+const DRIVE_SON = /ending|machine|bomb|\bwell\b|limbo|nuke|colossus|out there|\bloop\b|death|search light/i, DRIVE_GEC = /^merge\b|skill|readme|copyright|source|credits/i;
+const DRIVE_NOT = [
+  [/\bcars?\b|engine|wiper|\bgear\b|weld|crash/i, "New cars and car updates"], [/casino|shop|hospital|depot|side road|places?\b/i, "New places along the road"],
+  [/radio|sound|music|volume/i, "Better sounds and radio"], [/friends?\b|players?\b|\bsix\b|\bping\b/i, "Better multiplayer"], [/cargo|ropes?\b/i, "New cargo"],
+  [/fight|shoot|guns?\b|kick|creature|gorilla/i, "Fighting and creature updates"], [/\blook\b|frames|fps|light|paint/i, "Better looks and performance"], [/menu|screen|character/i, "Menu updates"]
+];
+const driveNotlari = l => {
+  const s = new Set();
+  for (const y of l) {
+    if (DRIVE_GEC.test(y)) continue;
+    if (DRIVE_SON.test(y)) { s.add(/\bending\b/i.test(y) ? "New ending" : "Ending reworked"); continue; }
+    const b = DRIVE_NOT.filter(([r]) => r.test(y)); if (b.length) b.forEach(([, m]) => s.add(m)); else s.add("Small fixes");
+  }
+  return [...s];
+};
 const commitOku = (oyun, metin) => {
   let l; try { l = JSON.parse(metin); } catch { return []; }
   if (!Array.isArray(l)) return [];
@@ -77,7 +93,8 @@ const commitOku = (oyun, metin) => {
     const g = gun(d); if (!gunler.has(g)) gunler.set(g, { d, m: [] });
     gunler.get(g).m.push({ y });
   }
-  return [...gunler.values()].map(({ d, m }) => ({
+  if (oyun === "drive") for (const g of gunler.values()) g.m = driveNotlari(g.m.map(x => x.y)).map(y => ({ y }));
+  return [...gunler.values()].filter(g => g.m.length).map(({ d, m }) => ({
     oyun, kaynak: OYUN[oyun].ad, t: d, resim: oyun === "drive" ? "img/drive-menu.webp" : OYUN[oyun].resim,
     baslik: `${d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })} güncellemesi`,
     ozet: oyun === "drive" ? "Yapımcının kendi notları, İngilizce." : "", madde: m
