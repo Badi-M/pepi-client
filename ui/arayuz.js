@@ -12,6 +12,12 @@ const OYUN = {
     oz: ["Botlara karşı tek başına ya da oda kurup linki atarak arkadaşlarınla", "Maç içinde augment kartları seçerek güçlen", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır", "Arena Game.exe olarak kurulur, client olmadan da açılır ve kendini günceller"],
     tus: [["Sağ tık", "Yürü, rakibe tıklarsan vur"], ["Q W E R", "Yetenekler"], ["Shift + Q W E R", "Yetenek geliştir"], ["D ve F", "Işınlan, nefes al"], ["P", "Dükkân"], ["1 - 6", "Eşya kullan"], ["C", "Bütün statlar"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
   },
+  pmw: {
+    ad: "PMW", resim: "img/pmw.webp",
+    giris: "Pepi Multiversal Warfare: mahallede geçen hızlı ve saçma bir FPS. Yerden ışın kılıcı, toolgun ya da titan bul, ortalığı dağıt.",
+    oz: ["Botlara karşı tek başına ya da oda kurup sekiz kişiye kadar arkadaşlarınla", "Sekiz mod: Herkes Tek, Takım Savaşı, Bayrak Kapmaca, Silah Yarışı ve dahası", "Yedi harita, otuz özel silah, dört bot seviyesi", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır"],
+    tus: [["W A S D", "Koş"], ["Boşluk", "Zıpla, havada bir daha zıpla"], ["Shift", "Kay"], ["Sol tık", "Ateş et, vur"], ["Sağ tık", "Nişan ya da özel hareket"], ["1 - 7", "Silahlar"], ["8", "Özel silah"], ["E", "Yerdeki silahla değiştir"], ["G", "Bomba"], ["T", "Kamera: gözünden ya da arkadan"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
+  },
   drive: {
     ad: "PEPI: Drive", resim: "img/drive.webp",
     giris: "Tek yol, tek hurda araba, ortada kimse yok. Arabayı çalıştır, yolun nereye çıktığını kendin gör.",
@@ -31,7 +37,7 @@ const OYUN = {
     tus: [["F11", "Tam ekran"]]
   }
 };
-const KAYNAK = { "Arena Game": "arena", "PEPI: Drive": "drive", "Son Kalan": "cark", "League of Pepi": "gg", "PEPI.GG": "gg" };
+const KAYNAK = { "Arena Game": "arena", "PMW": "pmw", "PEPI: Drive": "drive", "Son Kalan": "cark", "League of Pepi": "gg", "PEPI.GG": "gg" };
 const KARAKTER = { baris: "Barış", ikiz: "İkiz" };
 const TUR = { guc: "Güçlendi", zayif: "Zayıfladı", yeni: "Yeni", duzen: "Değişti" };
 
@@ -102,7 +108,7 @@ const commitOku = (oyun, metin) => {
 };
 const hepsi = () => {
   const arena = patchOku(patch), l = [...haberOku(uzakHaber || window.HABERLER), ...arena];
-  for (const id of ["drive", "cark", "gg", ...(arena.length ? [] : ["arena"])]) l.push(...commitOku(id, commitler[id]));
+  for (const id of ["pmw", "drive", "cark", "gg", ...(arena.length ? [] : ["arena"])]) l.push(...commitOku(id, commitler[id]));
   return l.sort((a, b) => b.t - a.t);
 };
 
