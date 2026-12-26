@@ -29,7 +29,7 @@ Arena Game kendi exe'siyle kurulur. **Arena Game.exe** client olmadan da açıl�
 | `ui/` | arayüz: sayfalar, görünüm, resimler, yazı tipleri |
 | `lib/` | Microsoft Edge WebView2 kütüphaneleri |
 
-Önce `Arena Game.exe`, sonra onu içinde taşıyan `PEPI Client.exe` oluşur. Yeni sürüm için `PEPI Client.exe` dosyasının adını `PEPI-Client.exe` yap ve **Releases > Draft a new release** ile yükle. İndirme linki hep son sürümü verir.
+Önce `Arena Game.exe`, sonra onu içinde taşıyan `PEPI Client.exe` oluşur. Yeni sürüm için `src/Program.cs` içindeki sürümü yükselt, `surum.md` dosyasına ne değiştiğini yaz, pushla, sonra `v1.2.3` gibi bir etiket pushla. GitHub exe'yi derleyip yayınlar. 1.1.3 ve sonrası yeni sürümü kendisi indirir (`src/Guncelle.cs`), bir sonraki açılışta yenisi gelir.
 
 ## Telif
 

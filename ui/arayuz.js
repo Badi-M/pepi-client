@@ -216,7 +216,7 @@ const ayarlar = () => {
   ${anahtar("otomatik", "Oyunları kendiliğinden güncelle", "Client açıkken yeni sürüm çıkarsa kurulu oyunlara iner.")}
   ${anahtar("kucult", "Oyun açılınca client küçülsün", "Oyunu kapatınca geri gelir.")}
   <div class="satir"><div><h3>Masaüstü kısayolu</h3><p>Client'ı bilgisayarına yerleştirir ve masaüstüne kısayol koyar.</p></div><button class="bag" data-komut="masaustu">Kısayol koy</button></div>
-  <div class="satir"><div><h3>Güncellemeler</h3><p>Her 15 dakikada bir GitHub'a bakılır.</p></div><button class="bag" data-komut="yenile" id="yenile" ${bakiyor ? "disabled" : ""}>${bakiyor ? "Bakılıyor" : "Şimdi bak"}</button></div><p class="sis" style="margin-top:28px">PEPI Client © 2026 yagizdas ve Badi-M</p></section>`;
+  <div class="satir"><div><h3>Güncellemeler</h3><p>Her 15 dakikada bir GitHub'a bakılır. Client da kendini günceller, yenisi bir sonraki açılışta gelir.</p></div><button class="bag" data-komut="yenile" id="yenile" ${bakiyor ? "disabled" : ""}>${bakiyor ? "Bakılıyor" : "Şimdi bak"}</button></div><p class="sis" style="margin-top:28px">PEPI Client ${esc(durum?.istemci?.surum || "")} © 2026 yagizdas ve Badi-M</p></section>`;
 };
 
 /* ---- çizim ---- */
@@ -265,12 +265,22 @@ $$("[data-cubuk]").forEach(c => c.addEventListener("mousedown", e => {
 }));
 $("[data-ustten]").addEventListener("mousedown", e => { if (!e.button) { e.preventDefault(); yolla("ustten"); } });
 
+/* ---- client'ın kendi güncellemesi ---- */
+const INDIR = "https://github.com/Badi-M/pepi-client/releases/latest/download/PEPI-Client.exe";
+const istemciDurum = i => {
+  const b = $("#yeni"); if (!i) return;
+  b.hidden = !(i.hazir || i.elle);
+  if (i.hazir) { b.dataset.komut = "yenidenAc"; delete b.dataset.link; b.innerHTML = `Yeni sürüm hazır: ${esc(i.hazir)}<small>Yeniden başlat</small>`; }
+  else if (i.elle) { b.dataset.link = INDIR; b.innerHTML = `Yeni sürüm var: ${esc(i.elle)}<small>Bu klasöre yazılamadı, indir</small>`; }
+};
+
 /* ---- client'tan gelenler ---- */
 kopru?.addEventListener("message", async ({ data: d }) => {
   if (d.tur === "durum") {
     for (const [id, o] of Object.entries(d.oyunlar)) if (o.kismi) d.oyunlar[id] = { ...durum?.oyunlar[id], ...o };
     const ilk = !durum; durum = d;
     $("#ag").hidden = !d.cevrimdisi;
+    istemciDurum(d.istemci);
     if (ilk || sayfa === "ayarlar") ciz(); else { menuDurum(); islem(); }
   }
   else if (d.tur === "notlar") {

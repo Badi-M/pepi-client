@@ -226,7 +226,7 @@ namespace Pepi
                     @is = o.Is, indi = o.Indi, toplam = o.Toplam, acik = o.Acik
                 };
             }
-            Gonder(new { tur = "durum", oyunlar = d, cevrimdisi, ayar = new { klasor = Kutuphane.OyunKlasoru, otomatik = Kutuphane.AyarAcik("otomatik"), kucult = Kutuphane.AyarAcik("kucult") } });
+            Gonder(new { tur = "durum", oyunlar = d, cevrimdisi, istemci = new { surum = Guncelle.Yazi, hazir = Guncelle.Hazir, elle = Guncelle.Elle }, ayar = new { klasor = Kutuphane.OyunKlasoru, otomatik = Kutuphane.AyarAcik("otomatik"), kucult = Kutuphane.AyarAcik("kucult") } });
         }
 
         // GitHub'a bakar: yeni sürüm, yama notları, haberler.
@@ -246,12 +246,19 @@ namespace Pepi
                 cevrimdisi = c.All(x => !x.Canli);
                 Gonder(new { tur = "notlar", notlar });
                 Durum(true);
+                if (!cevrimdisi) KendiniGuncelle();
                 if (!cevrimdisi && Kutuphane.AyarAcik("otomatik"))
                     foreach (var o in Kutuphane.Oyunlar)
                         if (!o.Program && !o.Acik && o.Is == "" && Kutuphane.GuncellemeVar(o, Kutuphane.Kurulu(o))) await Kur(o);
             }
             catch (Exception e) { Hata(null, e.Message); }
             finally { bakiyor = false; Gonder(new { tur = "bakti" }); }
+        }
+
+        async void KendiniGuncelle()
+        {
+            try { if (await Guncelle.Bak()) Durum(true); }
+            catch (Exception e) { Hata(null, "Client güncellenemedi. " + e.Message); }
         }
 
         async Task Kur(Oyun o)
@@ -326,6 +333,10 @@ namespace Pepi
                         foreach (var y in Kutuphane.Oyunlar) if (y.Exe != null) y.Acik = Kutuphane.ExeAcik(y);
                         Durum(true); saat.Start(); Bak(); break;
                     case "yenile": Bak(); break;
+                    case "yenidenAc":
+                        if (Guncelle.Hazir == null) break;
+                        if (acik.Count > 0 || Kutuphane.Oyunlar.Any(y => y.Is != "")) { Hata(null, "Önce oyunu kapat ve indirmelerin bitmesini bekle."); break; }
+                        Guncelle.YenidenAc(); BeginInvoke((Action)Close); break;
                     case "surukle": ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); break;
                     case "ustten": ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)12, IntPtr.Zero); break;
                     case "kucult": WindowState = FormWindowState.Minimized; break;

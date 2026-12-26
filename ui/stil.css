@@ -40,6 +40,11 @@ svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4}
 .oyun-sec small.dikkat{color:var(--gunes)}
 .sekme:hover,.oyun-sec:hover{background:#ffffff12}
 .yan [aria-current]{background:var(--gok);mask:var(--k3) 0 0/100% 100%}
+.yan .alt{margin-top:auto;padding-top:14px}
+.yeni{display:block;width:100%;margin-bottom:8px;padding:10px 12px;background:#ffa35c;color:#1c1050;font-weight:800;font-size:16px;line-height:1.25;text-align:left;mask:var(--k3) 0 0/100% 100%}
+.yeni[hidden]{display:none}
+.yeni small{display:block;font-size:14px;font-weight:700}
+.yeni:hover{background:#ffb67c}
 .yan button:focus-visible{outline-offset:-3px}
 .ayar{margin-top:auto}
 

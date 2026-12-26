@@ -24,8 +24,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("PEPI Client")]
 [assembly: AssemblyCopyright("© 2026 yagizdas ve Badi-M")]
 #endif
-[assembly: AssemblyVersion("1.1.2.0")]
-[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace Pepi
@@ -57,6 +57,8 @@ namespace Pepi
 #if ARENA
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--adres") adres = args[i + 1];
             hizli = args.Contains("--hizli");
+#else
+            for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--bekle") Guncelle.Bekle(args[i + 1]);
 #endif
 
             string anahtar;
@@ -95,6 +97,7 @@ namespace Pepi
             bool uygun = adres != null && adres.StartsWith(o.Adres, StringComparison.OrdinalIgnoreCase);
             Application.Run(new OyunPenceresi(null, o, uygun ? adres : o.Adres, hizli));
 #else
+            Guncelle.Temizle();
             Application.Run(new AnaPencere());
 #endif
         }
