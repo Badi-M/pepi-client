@@ -66,7 +66,7 @@ namespace Pepi
     {
         const string Adres = "https://istemci.pepi.invalid/";
         const string PatchAdresi = "https://raw.githubusercontent.com/yagizdas/arena_game/main/src/data/patch-notes.js";
-        const string HaberAdresi = "https://badi-m.github.io/pepi-official/haberler.js";
+        const string HaberAdresi = "https://badi-m.github.io/pepi-site/haberler.js";
 
         readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(28, 16, 80) };
         readonly Dictionary<string, OyunPenceresi> acik = new Dictionary<string, OyunPenceresi>();

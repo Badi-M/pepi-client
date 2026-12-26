@@ -107,7 +107,9 @@ const commitOku = (oyun, metin) => {
   }));
 };
 const hepsi = () => {
-  const arena = patchOku(patch), l = [...haberOku(uzakHaber || window.HABERLER), ...arena];
+  // Arena yamaları hem sitede hem oyunun kendi listesinde yazıyor, oyununki daha ayrıntılı: aynı yama bir kere çıkar.
+  const yama = n => /Yama (\d+(?:\.\d+)*)/.exec(n.baslik)?.[1], arena = patchOku(patch), var_ = new Set(arena.map(yama));
+  const l = [...haberOku(uzakHaber || window.HABERLER).filter(h => h.oyun !== "arena" || !yama(h) || !var_.has(yama(h))), ...arena];
   for (const id of ["pmw", "drive", "cark", "gg", ...(arena.length ? [] : ["arena"])]) l.push(...commitOku(id, commitler[id]));
   return l.sort((a, b) => b.t - a.t);
 };
@@ -169,10 +171,13 @@ const ana = () => {
     <div class="harfler"><img src="img/p1.webp" alt="" style="left:28.564%;width:11.853%"><img src="img/e.webp" alt="" style="left:40.416%;width:9.343%;animation-delay:.1s"><img src="img/p2.webp" alt="" style="left:50.454%;width:12.12%;animation-delay:.2s"><img src="img/i.webp" alt="" style="left:63.001%;width:5.873%;animation-delay:.3s"></div>
     <img class="dag" src="img/dag.webp" alt=""><img class="on" src="img/bulut.webp" alt=""></div></section>
   <section class="ic karsila">
-    <div>${ilk ? `<button class="manset" ${git(ilk)}><div class="res"><img src="${ilk.resim || "img/gok.webp"}" alt=""></div>${kunye(ilk)}<h3>${esc(ilk.baslik)}</h3>${ilk.haber ? `<p>${esc(ilk.ozet)}</p>` : `<ul class="oz">${ilk.madde.slice(0, 3).map(m => `<li>${esc(m.y)}</li>`).join("")}</ul>`}</button>` : ""}</div>
+    <div>${ilk ? `<button class="manset" ${git(ilk)}><div class="res"><img src="${ilk.resim || "img/gok.webp"}" data-yedek="${OYUN[ilk.oyun]?.resim || "img/gok.webp"}" alt=""></div>${kunye(ilk)}<h3>${esc(ilk.baslik)}</h3>${ilk.haber ? `<p>${esc(ilk.ozet)}</p>` : `<ul class="oz">${ilk.madde.slice(0, 3).map(m => `<li>${esc(m.y)}</li>`).join("")}</ul>`}</button>` : ""}</div>
     <div class="sira">${diger.slice(0, 5).map(n => `<button ${git(n)}>${kunye(n)}<span>${esc(n.baslik)}</span></button>`).join("")}<button class="bag" data-git="notlar" style="border:0">Bütün yama notları</button></div>
   </section>`;
 };
+
+// Sitedeki haberin resmi client'ın içinde yoksa oyunun kendi resmi görünür.
+document.addEventListener("error", e => { const i = e.target, y = i.dataset?.yedek; if (y) { delete i.dataset.yedek; i.src = y; } }, true);
 
 /* ---- oyun sayfası ---- */
 const oyunSayfasi = id => {
