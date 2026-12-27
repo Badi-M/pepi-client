@@ -16,7 +16,7 @@ Windows 10 veya 11 (64 bit) ve Microsoft Edge WebView2 gerekir. WebView2 Windows
 - [Son Kalan](https://github.com/Badi-M/Sona-Kalan-Bana-Kal-r)
 - [PEPI.GG](https://github.com/Badi-M/MEMO-GG)
 
-Arena Game, [yagizdas](https://github.com/yagizdas) ve [Badi-M](https://github.com/Badi-M) ortak projesi. PEPI: Drive'ı yapan: [yagizdas](https://github.com/yagizdas). Oyunlar bu repoda durmaz, client onları kendi repolarından indirir.
+Arena Game ve PEPI: Drive, [yagizdas](https://github.com/yagizdas) ve [Badi-M](https://github.com/Badi-M) ortak projeleri. Oyunlar bu repoda durmaz, client onları kendi repolarından indirir.
 
 Arena Game kendi exe'siyle kurulur. **Arena Game.exe** client olmadan da açılır, kendini günceller ve oyun dosyaları yoksa indirir. Online odalar oyunun kendi bağlantısını kullanır, tarayıcıdan oynayanlarla aynı odaya girilir.
 

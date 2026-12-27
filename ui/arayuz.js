@@ -19,7 +19,7 @@ const OYUN = {
     tus: [["W A S D", "Koş"], ["Boşluk", "Zıpla, havada bir daha zıpla"], ["Shift", "Kay"], ["Sol tık", "Ateş et, vur"], ["Sağ tık", "Nişan ya da özel hareket"], ["1 - 7", "Silahlar"], ["8", "Özel silah"], ["E", "Yerdeki silahla değiştir"], ["G", "Bomba"], ["T", "Kamera: gözünden ya da arkadan"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
   },
   drive: {
-    ad: "PEPI: Drive", resim: "img/drive.webp",
+    ad: "PEPI: Drive", resim: "img/drive.webp", telif: "yagizdas ve Badi-M",
     giris: "Tek yol, tek hurda araba, ortada kimse yok. Arabayı çalıştır, yolun nereye çıktığını kendin gör.",
     oz: ["Tek başına ya da altı kişiye kadar: oda aç, beş harflik kodu arkadaşına ver", "Boş binaları yağmala, arabanı onar, hurda kaynakla", "Windows programı olarak kurulur, oyunun içi kendini günceller", "Oyunun dili İngilizce"],
     tus: [["W A S D", "Yürü, arabada sür"], ["F", "Arabaya bin, in"], ["E", "Arabada basılı tut: motoru çalıştır"], ["Sol tık", "Tut, çek, kullan"], ["Sağ tık", "Fırlat ya da nişan al"], ["1 - 4", "Cepler"], ["T", "Bagaja koy, emniyet kemeri"], ["F11", "Tam ekran"]]
