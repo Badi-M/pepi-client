@@ -15,8 +15,8 @@ const OYUN = {
   pmw: {
     ad: "PMW", resim: "img/pmw.webp",
     giris: "Pepi Multiversal Warfare: mahallede geçen hızlı ve saçma bir FPS. Yerden ışın kılıcı, toolgun ya da titan bul, ortalığı dağıt.",
-    oz: ["Botlara karşı tek başına ya da oda kurup sekiz kişiye kadar arkadaşlarınla", "Sekiz mod: Herkes Tek, Takım Savaşı, Bayrak Kapmaca, Silah Yarışı ve dahası", "Yedi harita, otuz özel silah, dört bot seviyesi", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır"],
-    tus: [["W A S D", "Koş"], ["Boşluk", "Zıpla, havada bir daha zıpla"], ["Shift", "Kay"], ["Sol tık", "Ateş et, vur"], ["Sağ tık", "Nişan ya da özel hareket"], ["1 - 7", "Silahlar"], ["8", "Özel silah"], ["E", "Yerdeki silahla değiştir"], ["G", "Bomba"], ["T", "Kamera: gözünden ya da arkadan"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
+    oz: ["Botlara karşı tek başına ya da oda kurup sekiz kişiye kadar arkadaşlarınla", "Pepi Royale: 24 kişi uçan limuzinden atlar, sandıkları açar, fırtınadan kaçar", "Bomba modu: bombayı kur ya da çöz, turlarda silah al, rütbe atla", "On üç mod, on iki harita, otuzdan çok özel silah, dört bot seviyesi", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır"],
+    tus: [["W A S D", "Koş"], ["Boşluk", "Zıpla, havada bir daha zıpla"], ["Shift", "Kay"], ["Sol tık", "Ateş et, vur"], ["Sağ tık", "Nişan ya da özel hareket"], ["1 - 8", "Silahlar"], ["9", "Özel silah"], ["E", "Al, sandık aç, bombayı kur ya da çöz"], ["G", "El bombası"], ["B", "Bomba modunda alışveriş"], ["M", "Pepi Royale'de harita"], ["T", "Kamera: gözünden ya da arkadan"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
   },
   drive: {
     ad: "PEPI: Drive", resim: "img/drive.webp", telif: "yagizdas ve Badi-M",
