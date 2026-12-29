@@ -12,6 +12,7 @@ Windows 10 veya 11 (64 bit) ve Microsoft Edge WebView2 gerekir. WebView2 Windows
 
 - [Arena Game](https://github.com/yagizdas/arena_game)
 - [PMW: Pepi Multiversal Warfare](https://github.com/Badi-M/PEPI-MULTIVERSAL-WARFARE)
+- [Pepi Kart](https://github.com/Badi-M/PEPI-KART)
 - [PEPI: Drive](https://github.com/yagizdas/pepi-drive)
 - [Son Kalan](https://github.com/Badi-M/Sona-Kalan-Bana-Kal-r)
 - [PEPI.GG](https://github.com/Badi-M/MEMO-GG)

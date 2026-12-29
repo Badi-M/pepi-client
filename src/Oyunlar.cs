@@ -46,6 +46,7 @@ namespace Pepi
         public static readonly Oyun[] Oyunlar = {
             new Oyun { Id = "arena", Ad = "Arena Game", Repo = "yagizdas/arena_game", Adres = "https://yagizdas.github.io/arena_game/", Exe = "Arena Game" },
             new Oyun { Id = "pmw", Ad = "PMW: Pepi Multiversal Warfare", Repo = "Badi-M/PEPI-MULTIVERSAL-WARFARE", Adres = "https://badi-m.github.io/PEPI-MULTIVERSAL-WARFARE/" },
+            new Oyun { Id = "kart", Ad = "Pepi Kart", Repo = "Badi-M/PEPI-KART", Adres = "https://badi-m.github.io/PEPI-KART/" },
             new Oyun { Id = "drive", Ad = "PEPI: Drive", Repo = "yagizdas/pepi-drive", Adres = "https://yagizdas.github.io/pepi-drive/", Program = true },
             new Oyun { Id = "cark", Ad = "Son Kalan", Repo = "Badi-M/Sona-Kalan-Bana-Kal-r", Adres = "https://badi-m.github.io/Sona-Kalan-Bana-Kal-r/" },
             new Oyun { Id = "gg", Ad = "PEPI.GG", Repo = "Badi-M/MEMO-GG", Adres = "https://badi-m.github.io/MEMO-GG/" }

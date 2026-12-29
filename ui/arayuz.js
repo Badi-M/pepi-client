@@ -18,6 +18,12 @@ const OYUN = {
     oz: ["Botlara karşı tek başına ya da oda kurup sekiz kişiye kadar arkadaşlarınla", "Pepi Royale: 24 kişi uçan limuzinden atlar, sandıkları açar, fırtınadan kaçar", "Bomba modu: bombayı kur ya da çöz, turlarda silah al, rütbe atla", "On üç mod, on iki harita, otuzdan çok özel silah, dört bot seviyesi", "Buradan kurduğun odanın linki tarayıcıdan oynayan arkadaşında da açılır"],
     tus: [["W A S D", "Koş"], ["Boşluk", "Zıpla, havada bir daha zıpla"], ["Shift", "Kay"], ["Sol tık", "Ateş et, vur"], ["Sağ tık", "Nişan ya da özel hareket"], ["1 - 8", "Silahlar"], ["9", "Özel silah"], ["E", "Al, sandık aç, bombayı kur ya da çöz"], ["G", "El bombası"], ["B", "Bomba modunda alışveriş"], ["M", "Pepi Royale'de harita"], ["T", "Kamera: gözünden ya da arkadan"], ["Tab", "Skor"], ["F11", "Tam ekran"]]
   },
+  kart: {
+    ad: "Pepi Kart", resim: "img/kart.webp",
+    giris: "Dokuz pepi, üç pist, bol terlik. Drift yap, takla at, kestirmeyi bul, Almanya'dan memlekete ilk sen var.",
+    oz: ["Botlara karşı tek başına ya da aynı ekranda dört kişiye kadar", "Üç pist: Adakule ve Santral, Yedi Tepe, Almanya'dan memlekete Gurbet Yolu", "Yedi kestirme: toprak olanlar boost ister, dar olanlar drift", "Xbox ve PlayStation kumandası; driftin sertliği Ayarlar'dan değişir"],
+    tus: [["W S", "Gaz, fren"], ["A D", "Direksiyon"], ["Boşluk", "Zıpla, basılı tutup dönersen drift, havada takla"], ["E", "Eşya kullan"], ["Q", "Arkana bak"], ["Esc", "Mola"], ["Kumanda", "RT gaz, RB drift, X eşya"], ["F11", "Tam ekran"]]
+  },
   drive: {
     ad: "PEPI: Drive", resim: "img/drive.webp", telif: "yagizdas ve Badi-M",
     giris: "Tek yol, tek hurda araba, ortada kimse yok. Arabayı çalıştır, yolun nereye çıktığını kendin gör.",
@@ -37,7 +43,7 @@ const OYUN = {
     tus: [["F11", "Tam ekran"]]
   }
 };
-const KAYNAK = { "Arena Game": "arena", "PMW": "pmw", "PEPI: Drive": "drive", "Son Kalan": "cark", "League of Pepi": "gg", "PEPI.GG": "gg" };
+const KAYNAK = { "Arena Game": "arena", "PMW": "pmw", "Pepi Kart": "kart", "PEPI: Drive": "drive", "Son Kalan": "cark", "League of Pepi": "gg", "PEPI.GG": "gg" };
 const KARAKTER = { baris: "Barış", ikiz: "İkiz" };
 const TUR = { guc: "Güçlendi", zayif: "Zayıfladı", yeni: "Yeni", duzen: "Değişti" };
 
@@ -110,7 +116,7 @@ const hepsi = () => {
   // Arena yamaları hem sitede hem oyunun kendi listesinde yazıyor, oyununki daha ayrıntılı: aynı yama bir kere çıkar.
   const yama = n => /Yama (\d+(?:\.\d+)*)/.exec(n.baslik)?.[1], arena = patchOku(patch), var_ = new Set(arena.map(yama));
   const l = [...haberOku(uzakHaber || window.HABERLER).filter(h => h.oyun !== "arena" || !yama(h) || !var_.has(yama(h))), ...arena];
-  for (const id of ["pmw", "drive", "cark", "gg", ...(arena.length ? [] : ["arena"])]) l.push(...commitOku(id, commitler[id]));
+  for (const id of ["pmw", "kart", "drive", "cark", "gg", ...(arena.length ? [] : ["arena"])]) l.push(...commitOku(id, commitler[id]));
   return l.sort((a, b) => b.t - a.t);
 };
 
