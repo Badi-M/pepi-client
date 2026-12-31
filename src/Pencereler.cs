@@ -74,6 +74,8 @@ namespace Pepi
         readonly Dictionary<string, object> notlar = new Dictionary<string, object>();
         DateTime sonHaber = DateTime.MinValue, sonBakis = DateTime.MinValue;
         bool hazir, bakiyor, cevrimdisi, normaldi = true;
+        readonly Arkadaslik arkadaslar = new Arkadaslik(Program.Veri);
+        string sohbet;                       // arayüzde açık olan sohbet
 
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
@@ -82,6 +84,7 @@ namespace Pepi
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool FlashWindow(IntPtr h, bool b);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 
@@ -98,6 +101,9 @@ namespace Pepi
             Controls.Add(web);
             Kutuphane.AyarOku();
             YerlesigiYenile();
+            arkadaslar.Degisti = ArkadaslariGonder;
+            arkadaslar.MesajGeldi = (d, y) => Uyar(new { tur = "mesaj", kod = d.Kod, ad = d.Ad, yazi = y });
+            arkadaslar.IstekGeldi = (d, ad) => Uyar(new { tur = "istek", ad });
             saat.Tick += delegate
             {
                 var d = Kutuphane.Bul("drive");
@@ -204,6 +210,25 @@ namespace Pepi
             base.OnFormClosing(e);
         }
 
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            arkadaslar.Kapat();
+            base.OnFormClosed(e);
+        }
+
+        void ArkadaslariGonder()
+        {
+            Gonder(arkadaslar.Liste());
+            if (sohbet != null) Gonder(arkadaslar.Sohbet(sohbet));
+        }
+
+        // Client arkadaysa görev çubuğundaki simgesi yanıp söner.
+        void Uyar(object o)
+        {
+            if (Form.ActiveForm != this) FlashWindow(Handle, true);
+            Gonder(o);
+        }
+
         protected override void OnResize(EventArgs e) { base.OnResize(e); if (hazir) Gonder(new { tur = "pencere", buyuk = WindowState == FormWindowState.Maximized }); }
 
         void Gonder(object o) { if (web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson(Kutuphane.Json.Serialize(o)); }
@@ -213,6 +238,9 @@ namespace Pepi
         {
             if (!hemen && (DateTime.UtcNow - sonHaber).TotalMilliseconds < 120) return;
             sonHaber = DateTime.UtcNow;
+            // PEPI.GG bir rehber: yanında asıl oyun da açıksa o görünür.
+            var oynanan = Kutuphane.Oyunlar.Where(o => o.Acik).OrderBy(o => o.Id == "gg").FirstOrDefault();
+            arkadaslar.OyunDegisti(oynanan == null ? null : oynanan.Id);
             var d = new Dictionary<string, object>();
             foreach (var o in Kutuphane.Oyunlar)
             {
@@ -331,7 +359,7 @@ namespace Pepi
                 {
                     case "hazir": hazir = true; Kutuphane.Bul("drive").Acik = Kutuphane.DriveAcik();
                         foreach (var y in Kutuphane.Oyunlar) if (y.Exe != null) y.Acik = Kutuphane.ExeAcik(y);
-                        Durum(true); saat.Start(); Bak(); break;
+                        Durum(true); arkadaslar.Basla(); ArkadaslariGonder(); saat.Start(); Bak(); break;
                     case "yenile": Bak(); break;
                     case "yenidenAc":
                         if (Guncelle.Hazir == null) break;
@@ -381,6 +409,14 @@ namespace Pepi
                         Gonder(new { tur = "tamam", mesaj = "Masaüstüne " + o.Ad + " kısayolu kondu." });
                         break;
                     case "disari": Ortak.DisariAc(deger); break;
+                    case "profil": arkadaslar.ProfilYaz(deger, j.TryGetValue("renk", out x) && x is int ? (int)x : 0); ArkadaslariGonder(); break;
+                    case "kodKopyala": Clipboard.SetText(arkadaslar.Kodum); Gonder(new { tur = "tamam", mesaj = "Kodun kopyalandı, arkadaşına yolla." }); break;
+                    case "arkadasEkle": string cevap = arkadaslar.Ekle(deger); ArkadaslariGonder(); Gonder(new { tur = "eklendi", mesaj = cevap }); break;
+                    case "arkadasKabul": arkadaslar.Kabul(deger); ArkadaslariGonder(); break;
+                    case "arkadasSil": arkadaslar.Sil(deger); if (sohbet == deger) sohbet = null; ArkadaslariGonder(); break;
+                    case "sohbet": sohbet = deger; if (sohbet != null) Gonder(arkadaslar.Sohbet(sohbet)); break;
+                    case "okundu": arkadaslar.Okundu(deger); Gonder(arkadaslar.Liste()); break;
+                    case "mesaj": arkadaslar.MesajYaz(j.TryGetValue("kod", out x) ? x as string : null, deger); ArkadaslariGonder(); break;
                 }
             }
             catch (Exception e) { Hata(o == null ? null : o.Id, e.Message); }

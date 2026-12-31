@@ -236,16 +236,19 @@ const ayarlar = () => {
   <div class="satir"><div><h3>Güncellemeler</h3><p>Her 15 dakikada bir GitHub'a bakılır. Client da kendini günceller, yenisi bir sonraki açılışta gelir.</p></div><button class="bag" data-komut="yenile" id="yenile" ${bakiyor ? "disabled" : ""}>${bakiyor ? "Bakılıyor" : "Şimdi bak"}</button></div><p class="sis" style="margin-top:28px">PEPI Client ${esc(durum?.istemci?.surum || "")} © 2026 yagizdas ve Badi-M</p></section>`;
 };
 
+/* ---- arkadaşlar: sayfası arkadaslar.js içinde ---- */
+const dost = window.ARKADASLAR({ $, $$, esc, yolla, OYUN, zaman, sor: (...a) => sor(...a), bildir: m => bildir(m), burada: () => sayfa === "arkadaslar", git: s => git(s), ciz: () => ciz() });
+
 /* ---- çizim ---- */
 let sonHtml = "";
 const ciz = yeni => {
-  const m = $("#sayfa"), html = sayfa === "ana" ? ana() : sayfa === "notlar" ? notlar() : sayfa === "ayarlar" ? ayarlar() : oyunSayfasi(sayfa);
+  const m = $("#sayfa"), html = sayfa === "ana" ? ana() : sayfa === "notlar" ? notlar() : sayfa === "ayarlar" ? ayarlar() : sayfa === "arkadaslar" ? dost.sayfa() : oyunSayfasi(sayfa);
   if (yeni || html !== sonHtml) {
     const y = yeni ? 0 : m.scrollTop, odak = !yeni && m.contains(document.activeElement) ? [document.activeElement.dataset.ayar, document.activeElement.dataset.suz] : null;
     sonHtml = html; m.innerHTML = html; m.scrollTop = y;
     if (odak) (odak[0] != null ? $(`[data-ayar="${odak[0]}"]`) : odak[1] != null ? $(`[data-suz="${odak[1]}"]`) : null)?.focus();
   }
-  menuDurum(); islem();
+  menuDurum(); islem(); dost.doldur();
 };
 const git = s => { sayfa = s; ciz(true); };
 
@@ -265,6 +268,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   const v = b.dataset;
   if (v.git) git(v.git);
+  else if (v.dost) dost.tik(v);
   else if (v.k) yolla(v.k);
   else if (v.link) yolla("disari", { deger: v.link });
   else if (v.suz != null) { suzgec = v.suz; ciz(); }
@@ -305,6 +309,7 @@ kopru?.addEventListener("message", async ({ data: d }) => {
     [patch, uzakHaber] = await Promise.all([coz(d.notlar.patch, "patch"), coz(d.notlar.haber, "haber")]);
     ciz();
   }
+  else if (dost.gelen(d)) return;
   else if (d.tur === "bakti") { bakiyor = false; ciz(); }
   else if (d.tur === "hata" || d.tur === "tamam") bildir(d.mesaj);
 });

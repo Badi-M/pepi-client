@@ -21,6 +21,14 @@ Arena Game ve PEPI: Drive, [yagizdas](https://github.com/yagizdas) ve [Badi-M](h
 
 Arena Game kendi exe'siyle kurulur. **Arena Game.exe** client olmadan da açılır, kendini günceller ve oyun dosyaları yoksa indirir. Online odalar oyunun kendi bağlantısını kullanır, tarayıcıdan oynayanlarla aynı odaya girilir.
 
+## Arkadaşlar
+
+Client'taki **Arkadaşlar** sayfasında bir ad seçip profilini oluştur, kodunu arkadaşına yolla. O kabul edince kimin açık olduğunu ve ne oynadığını görür, mesajlaşırsınız.
+
+- Üyelik ve şifre yok. Profil, arkadaşlar ve mesajlar bilgisayarındaki `%LOCALAPPDATA%\PEPI Client\arkadaslar.json` dosyasında durur. Dosya silinirse kodun da değişir. İçinde gizli anahtarın var, kimseye verme.
+- Arkadaşın kapalıyken yazdığın mesaj sende bekler, ikiniz aynı anda açık olunca gider.
+- Bağlantı, oyunların online odaları gibi herkese açık MQTT sunucularından (HiveMQ, EMQX) geçer. Mesajlar ve ne oynadığın uçtan uca şifrelidir. Profil oluşturmayan kimse bu sunuculara bağlanmaz.
+
 ## Derlemek
 
 `derle.ps1` dosyasını PowerShell ile çalıştır. Windows'un içindeki C# derleyicisi yeter, başka kurulum gerekmez.

@@ -141,3 +141,58 @@ dialog div{display:flex;gap:26px;align-items:center;margin-top:24px}
 
 @media(max-width:1020px){.karsila,.iki{gap:30px}.ic{padding-inline:28px}.kapak .yazi{left:28px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* arkadaşlar */
+.sayi{float:right;min-width:26px;padding:1px 7px 2px;text-align:center;font-size:16px;background:var(--gunes);color:var(--murekkep);mask:var(--k2) 0 0/100% 100%}
+input{font:inherit;color:#fff;background:var(--koyu);border:0;padding:11px 16px 12px;width:100%;user-select:text;mask:var(--k3) 0 0/100% 100%}
+input::placeholder{color:#a797e8;opacity:1}
+input:focus-visible{outline:0;background:#120a38;box-shadow:inset 0 -4px var(--gunes)}
+.kisi-resim{flex:none;display:grid;place-items:center;width:46px;height:46px;font:400 23px/1 var(--baslik);color:var(--murekkep);mask:var(--k2) 0 0/100% 100%}
+.r0{background:#ffa25f}.r1{background:#8ee07a}.r2{background:#ff8d9a}.r3{background:#74d2ff}.r4{background:#ffe08a}.r5{background:#d9a6ff}
+.renkler{display:flex;gap:10px;border:0;padding:0;margin:18px 0 24px}
+.renkler legend{font-weight:800;margin-bottom:8px;padding:0}
+.renkler button{width:42px;height:42px;mask:var(--k2) 0 0/100% 100%;display:grid;place-items:center;color:var(--murekkep)}
+.renkler [aria-pressed=true]::after{content:"";width:16px;height:16px;background:currentColor;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.renkler button:focus-visible{outline:0;box-shadow:inset 0 0 0 5px #fff}
+.tanis{max-width:520px}.tanis h1+p{margin-bottom:26px}.tanis label{display:block;font-weight:800;margin-bottom:8px}
+.tanis .dugmeler{display:flex;align-items:center;gap:26px}
+main:has(.dostluk){overflow:hidden;scrollbar-gutter:auto}
+.dostluk{height:100%;display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr)}
+.dostlar{overflow-y:auto;padding:56px 26px 30px 40px;scrollbar-color:#7a62e6 var(--gece)}
+.dostlar h1{font-size:42px;filter:url(#kaba);margin-bottom:20px}
+.dostlar h2{font:800 16px/1 var(--metin);color:var(--sis);margin:26px 0 8px}
+.kisi{display:flex;align-items:center;gap:13px;width:100%;padding:8px 10px;line-height:1.2;position:relative;transition:background .15s}
+.kisi>div{flex:1}
+.kisi b{display:block;font-size:19px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kisi small{display:block;font-size:16px;color:var(--sis)}
+.kisi small.oynuyor{color:var(--gunes)}.kisi small.burada{color:#8ee07a}
+.kisi.kapali .kisi-resim{filter:grayscale(.85) brightness(.75)}
+button.kisi:hover{background:#ffffff12}
+button.kisi[aria-current]{background:var(--gok);mask:var(--k3) 0 0/100% 100%}
+button.kisi:focus-visible{outline-offset:-3px}
+.kisi .sayi{float:none}
+.kisi .iki-is{display:flex;gap:16px;margin-top:4px}
+.dostlar .kisi{margin-left:-10px;width:calc(100% + 10px)}
+.benim{padding-bottom:4px}
+.kodum{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin:8px 0 22px}
+.kodum code{font:800 18px/1.4 var(--metin);letter-spacing:.04em;user-select:text;color:var(--gunes);font-variant-numeric:lining-nums tabular-nums}
+.kodum span{flex-basis:100%}
+.ekle{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ekle label{font-weight:800}
+.ekle .dugme{padding:10px 22px 11px}
+.sohbet{display:flex;flex-direction:column;min-height:0;background:#22155c}
+.sohbet>header{display:flex;align-items:center;gap:14px;padding:52px 30px 16px;border-bottom:2px solid #ffffff24}
+.sohbet>header .kisi{padding:0}.sohbet>header .bag{flex:none}
+body:has(.sohbet form) .bildirim{bottom:104px}
+.mesajlar{flex:1;min-height:0;overflow-y:auto;padding:20px 30px;display:flex;flex-direction:column;gap:6px;scrollbar-color:#7a62e6 #22155c}
+.mesajlar>:first-child{margin-top:auto}
+.mesajlar .gun{align-self:center;color:var(--sis);font-size:16px;margin:12px 0 6px}
+.mesaj{max-width:min(78%,560px);align-self:flex-start;background:var(--gok);padding:9px 16px 10px;overflow-wrap:anywhere;user-select:text;mask:var(--k3) 0 0/100% 100%}
+.mesaj.ben{align-self:flex-end;background:#ffd2ad;color:var(--murekkep)}
+.mesaj.bekler{background:#b9a3d6}
+.mesaj small{display:block;font-size:14px;opacity:.85;text-align:right;user-select:none}
+.sohbet form{display:flex;gap:14px;padding:14px 30px 24px}
+.sohbet form .dugme{flex:none}
+.sohbet .bos{margin:auto;padding:40px;text-align:center;color:var(--sis)}
+.sohbet .bos h2{color:#fff;font-size:27px;margin-bottom:10px}
+@media(max-width:1020px){.dostlar{padding-left:28px}}
