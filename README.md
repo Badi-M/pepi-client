@@ -27,6 +27,7 @@ Client'taki **Arkadaşlar** sayfasında bir ad seçip profilini oluştur, kodunu
 
 - Üyelik ve şifre yok. Profil, arkadaşlar ve mesajlar bilgisayarındaki `%LOCALAPPDATA%\PEPI Client\arkadaslar.json` dosyasında durur. Dosya silinirse kodun da değişir. İçinde gizli anahtarın var, kimseye verme.
 - Arkadaşın kapalıyken yazdığın mesaj sende bekler, ikiniz aynı anda açık olunca gider.
+- PMW ya da P1 2026 açıkken arkadaşının yanındaki **Davet et** düğmesi onu odana çağırır, oda yoksa client kurar. O **Katıl** deyince oyun gerekirse iner, açılır ve doğrudan odaya girer. Client, oyunların kendi oda düğmelerini kullanır (`src/Pencereler.cs`, `PmwOda`, `KartOda`, `PmwGir`); oyunlarda bu kısımlar değişirse burası da değişmeli.
 - Bağlantı, oyunların online odaları gibi herkese açık MQTT sunucularından (HiveMQ, EMQX) geçer. Mesajlar ve ne oynadığın uçtan uca şifrelidir. Profil oluşturmayan kimse bu sunuculara bağlanmaz.
 
 ## Derlemek

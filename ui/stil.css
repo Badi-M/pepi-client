@@ -195,4 +195,14 @@ body:has(.sohbet form) .bildirim{bottom:104px}
 .sohbet form .dugme{flex:none}
 .sohbet .bos{margin:auto;padding:40px;text-align:center;color:var(--sis)}
 .sohbet .bos h2{color:#fff;font-size:27px;margin-bottom:10px}
+.kisi-sira{display:flex;align-items:center;gap:12px}
+.kisi-sira .kisi{flex:1}.kisi-sira .davet-et{flex:none}
+.davet-et:disabled{text-decoration:none;color:var(--sis)}
+.davetler{position:fixed;z-index:24;top:52px;right:28px;width:min(430px,calc(100vw - 304px));display:grid;gap:12px}
+.davet{display:flex;gap:16px;align-items:center;background:#fff;color:var(--murekkep);padding:16px 22px 18px 18px;mask:var(--k2) 0 0/100% 100%;animation:gel .4s var(--cik)}
+.davet img{flex:none;width:74px;height:74px;object-fit:cover;mask:var(--k2) 0 0/100% 100%}
+.davet p{line-height:1.3;overflow-wrap:anywhere}
+.davet .iki-is{display:flex;align-items:center;gap:20px;margin-top:10px}
+.davet .dugme{padding:9px 20px 10px}.davet .dugme:focus-visible{background:var(--murekkep);color:#fff}
+.davet .bag:hover{color:var(--gok)}
 @media(max-width:1020px){.dostlar{padding-left:28px}}

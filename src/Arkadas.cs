@@ -22,6 +22,13 @@ namespace Pepi
         [ScriptIgnore] public DateTime Yollandi;
     }
 
+    class Davet
+    {
+        public string Id, Oyun, Oda;
+        public DateTime Zaman, Yollandi;
+        public bool Ulasti;
+    }
+
     class Dost
     {
         public string Kod, Ad, Anahtar;
@@ -35,6 +42,9 @@ namespace Pepi
         [ScriptIgnore] public DateTime Duyuldu;
         [ScriptIgnore] public bool Acik;
         [ScriptIgnore] public string Oyun;
+        [ScriptIgnore] public bool DavetBilir;  // client'ı oyun davetini tanıyacak kadar yeni
+        [ScriptIgnore] public Davet Davetim, Davet;     // benim yolladığım, bana gelen
+        [ScriptIgnore] public string SonDavet;  // en son gelen davetin kimliği, aynısı ikinci kez gösterilmez
     }
 
     class Profil
@@ -100,6 +110,10 @@ namespace Pepi
         const int YaziSiniri = 500, AdSiniri = 20, GecmisSiniri = 300, BekleyenSiniri = 100, IstekSiniri = 20, DostSiniri = 100, RenkSayisi = 6;
         static readonly TimeSpan Selamlasma = TimeSpan.FromSeconds(25), Kaybolma = TimeSpan.FromSeconds(70), Tekrar = TimeSpan.FromSeconds(8);
 
+        // Odaya linkle girilebilen ve client penceresinde açılan oyunlar.
+        public static readonly string[] DavetOyunlari = { "pmw", "kart" };
+        static readonly TimeSpan DavetBekleme = TimeSpan.FromSeconds(60), DavetOmru = TimeSpan.FromMinutes(10);
+
         readonly string dosya;
         readonly List<Mqtt> hatlar = new List<Mqtt>();
         readonly System.Windows.Forms.Timer saat = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -110,6 +124,8 @@ namespace Pepi
 
         public Action Degisti;                  // liste, durum ya da mesajlar değişti
         public Action<Dost, string> MesajGeldi, IstekGeldi;
+        public Action<Dost> DavetGeldi;
+        public Action<Dost, bool> DavetCevabi;
 
         public Arkadaslik(string veri)
         {
@@ -248,7 +264,7 @@ namespace Pepi
         void KanalKapat(Dost d)
         {
             if (d.Gelen != null) foreach (var h in hatlar) h.Birak(d.Gelen.Konu);
-            d.Giden = d.Gelen = null; d.Acik = false; d.Oyun = null;
+            d.Giden = d.Gelen = null; d.Acik = false; d.Oyun = null; d.Davet = d.Davetim = null;
         }
         void Kaldir(Dost d) { KanalKapat(d); ben.Dostlar.Remove(d); }
 
@@ -264,7 +280,7 @@ namespace Pepi
         }
 
         // "yeni" karşı taraftan hemen cevap ister, böylece yeni açılan client 25 saniye beklemez.
-        void DurumYolla(Dost d, bool yeni) { Yolla(d, new Dictionary<string, object> { { "t", "durum" }, { "ad", ben.Ad }, { "renk", ben.Renk }, { "oyun", oyun }, { "yeni", yeni } }); }
+        void DurumYolla(Dost d, bool yeni) { Yolla(d, new Dictionary<string, object> { { "t", "durum" }, { "ad", ben.Ad }, { "renk", ben.Renk }, { "oyun", oyun }, { "yeni", yeni }, { "davet", true } }); }
         void IstekYolla(string kime, byte[] kanit)
         {
             Yolla(Kutu(kime), new Dictionary<string, object> { { "t", "selam" }, { "anahtar", ben.Anahtar }, { "ad", ben.Ad }, { "renk", ben.Renk }, { "kanit", kanit == null ? null : Convert.ToBase64String(kanit) } });
@@ -287,7 +303,10 @@ namespace Pepi
             if (Bagli && t - sonSelam > Selamlasma) Selamla(false);
             foreach (var d in ben.Dostlar)
             {
-                if (d.Acik && t - d.Duyuldu > Kaybolma) { d.Acik = false; d.Oyun = null; degisti = true; }
+                if (d.Acik && t - d.Duyuldu > Kaybolma) { d.Acik = false; d.Oyun = null; d.Davet = null; degisti = true; }
+                if (d.Davet != null && t - d.Davet.Zaman > DavetOmru) { d.Davet = null; degisti = true; }
+                if (d.Davetim != null && t - d.Davetim.Zaman > DavetBekleme) { d.Davetim = null; degisti = true; }
+                if (d.Davetim != null && !d.Davetim.Ulasti && t - d.Davetim.Yollandi > Tekrar) DavetYolla(d);
                 if (d.Acik) BekleyenleriYolla(d);
             }
             if (degisti && Degisti != null) Degisti();
@@ -300,6 +319,12 @@ namespace Pepi
             if (l.Length == 0 || l.All(m => t - m.Yollandi < Tekrar)) return;
             foreach (var m in l) m.Yollandi = t;
             Yolla(d, new Dictionary<string, object> { { "t", "mesaj" }, { "l", l.Select(m => new Dictionary<string, object> { { "id", m.Id }, { "y", m.Yazi }, { "za", m.T } }).ToArray() } });
+        }
+
+        void DavetYolla(Dost d)
+        {
+            d.Davetim.Yollandi = DateTime.UtcNow;
+            Yolla(d, new Dictionary<string, object> { { "t", "davet" }, { "id", d.Davetim.Id }, { "oyun", d.Davetim.Oyun }, { "oda", d.Davetim.Oda } });
         }
 
         // ---- gelenler ----
@@ -326,13 +351,15 @@ namespace Pepi
 
             bool degisti = !d.Acik && tur != "kapandi";
             d.Acik = tur != "kapandi";
-            if (tur == "kapandi") { d.Oyun = null; degisti = true; SessizYaz(); }
+            if (tur == "kapandi") { d.Oyun = null; d.Davet = null; degisti = true; SessizYaz(); }
             else if (tur == "durum")
             {
                 string ad = Temiz(Al(j, "ad"), AdSiniri), o = Temiz(Al(j, "oyun"), 20);
                 int renk = RenkOku(Al(j, "renk"));
                 if (ad == "") ad = d.Ad;
                 if (o == "") o = null;
+                d.DavetBilir = Al(j, "davet") is bool && (bool)Al(j, "davet");
+                if (d.Davet != null && d.Davet.Oyun != o) { d.Davet = null; degisti = true; }      // çağıran oyundan çıkmış
                 if (ad != d.Ad || renk != d.Renk || o != d.Oyun) { d.Ad = ad; d.Renk = renk; d.Oyun = o; degisti = true; }
                 if (Al(j, "yeni") is bool && (bool)Al(j, "yeni"))
                 {
@@ -362,6 +389,25 @@ namespace Pepi
                 var l = (Al(j, "l") as object[] ?? new object[0]).OfType<string>().ToArray();
                 foreach (var m in d.Mesajlar.Where(m => m.Ben && !m.Gitti && l.Contains(m.Id))) { m.Gitti = true; degisti = true; }
                 if (degisti) SessizYaz();
+            }
+            else if (tur == "davet")
+            {
+                string id = Al(j, "id") as string, o = Al(j, "oyun") as string, oda = Al(j, "oda") as string;
+                if (id == null || !Regex.IsMatch(id, "^[0-9a-f]{32}\\z") || oda == null || !Regex.IsMatch(oda, "^[A-Z]{5}\\z") || !DavetOyunlari.Contains(o)) return;
+                Yolla(d, new Dictionary<string, object> { { "t", "davetUlasti" }, { "id", id } });
+                if (id != d.SonDavet)
+                {
+                    d.SonDavet = id; d.DavetBilir = true;
+                    d.Davet = new Davet { Id = id, Oyun = o, Oda = oda, Zaman = DateTime.UtcNow };
+                    degisti = true;
+                    if (DavetGeldi != null) DavetGeldi(d);
+                }
+            }
+            else if (tur == "davetUlasti") { if (d.Davetim != null && d.Davetim.Id == Al(j, "id") as string) d.Davetim.Ulasti = true; }
+            else if (tur == "davetCevap")
+            {
+                d.Davetim = null; degisti = true;
+                if (DavetCevabi != null) DavetCevabi(d, Al(j, "geliyor") is bool && (bool)Al(j, "geliyor"));
             }
             if (d.Acik) BekleyenleriYolla(d);
             if (degisti && Degisti != null) Degisti();
@@ -490,6 +536,43 @@ namespace Pepi
             if (d.Acik) BekleyenleriYolla(d);
         }
 
+        // ---- oyun daveti ----
+        // Oda kurulmadan önce bakılır, boşuna oda açılmasın.
+        public void DavetOlurMu(string k)
+        {
+            var d = Bul(k);
+            if (d.Durum != "dost" || !d.Acik || !Bagli) throw new PepiHatasi(d.Ad + " şu an çevrimiçi değil.");
+            if (!d.DavetBilir) throw new PepiHatasi(d.Ad + " eski client kullanıyor, davet göremez. Client'ını yeniden başlatırsa güncellenir.");
+        }
+
+        public void DavetEt(string k, string hangi, string oda)
+        {
+            DavetOlurMu(k);
+            var d = Bul(k);
+            d.Davetim = new Davet { Id = Guid.NewGuid().ToString("N"), Oyun = hangi, Oda = oda, Zaman = DateTime.UtcNow };
+            DavetYolla(d);
+        }
+
+        // Gelen daveti listeden alır. Oyun inemezse GeriKoy ile yerine döner.
+        public Davet DavetAl(string k)
+        {
+            var d = Bul(k);
+            var v = d.Davet;
+            if (v == null) throw new PepiHatasi("Bu davetin süresi geçti.");
+            d.Davet = null;
+            return v;
+        }
+        public void DavetGeriKoy(string k, Davet v)
+        {
+            var d = ben.Dostlar.FirstOrDefault(x => x.Kod == k && x.Durum == "dost");
+            if (d != null && d.Acik && d.Davet == null) d.Davet = v;
+        }
+        public void DavetCevapla(string k, bool geliyor)
+        {
+            var d = ben.Dostlar.FirstOrDefault(x => x.Kod == k);
+            if (d != null) Yolla(d, new Dictionary<string, object> { { "t", "davetCevap" }, { "geliyor", geliyor } });
+        }
+
         public void Okundu(string k)
         {
             var d = Bul(k);
@@ -502,7 +585,9 @@ namespace Pepi
         {
             if (id == oyun) return;
             oyun = id;
-            if (ben != null) Selamla(false);
+            if (ben == null) return;
+            foreach (var d in ben.Dostlar) d.Davetim = null;       // eski oyuna çağrı geçersiz
+            Selamla(false);
         }
 
         // ---- arayüze gidenler ----
@@ -510,11 +595,11 @@ namespace Pepi
         {
             return new
             {
-                tur = "dostlar", bagli = Bagli,
+                tur = "dostlar", bagli = Bagli, davetOyunu = DavetOyunlari.Contains(oyun) ? oyun : null,
                 ben = ben == null ? null : new { ad = ben.Ad, renk = ben.Renk, kod = KodYaz(kod) },
                 liste = ben == null ? new object[0] : ben.Dostlar.Where(d => d.Durum == "dost" || d.Durum == "gelen" || d.Durum == "giden").Select(d => (object)new
                 {
-                    kod = d.Kod, kodYazi = KodYaz(d.Kod), ad = d.Ad, renk = d.Renk, durum = d.Durum, acik = d.Acik, oyun = d.Oyun, son = d.Son, okunmamis = d.Okunmamis,
+                    kod = d.Kod, kodYazi = KodYaz(d.Kod), ad = d.Ad, renk = d.Renk, durum = d.Durum, acik = d.Acik, oyun = d.Oyun, son = d.Son, okunmamis = d.Okunmamis, davet = d.Davet == null ? null : d.Davet.Oyun, cagrildi = d.Davetim != null,
                     sonMesaj = d.Mesajlar.Count == 0 ? 0 : d.Mesajlar[d.Mesajlar.Count - 1].T
                 }).ToArray()
             };

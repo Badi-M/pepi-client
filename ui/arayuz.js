@@ -237,7 +237,7 @@ const ayarlar = () => {
 };
 
 /* ---- arkadaşlar: sayfası arkadaslar.js içinde ---- */
-const dost = window.ARKADASLAR({ $, $$, esc, yolla, OYUN, zaman, sor: (...a) => sor(...a), bildir: m => bildir(m), burada: () => sayfa === "arkadaslar", git: s => git(s), ciz: () => ciz() });
+const dost = window.ARKADASLAR({ $, $$, esc, yolla, OYUN, zaman, sor: (...a) => sor(...a), bildir: m => bildir(m), burada: () => sayfa === "arkadaslar", git: s => git(s), ciz: () => ciz(), kurulu: id => !!durum?.oyunlar[id]?.kurulu });
 
 /* ---- çizim ---- */
 let sonHtml = "";
@@ -302,7 +302,7 @@ kopru?.addEventListener("message", async ({ data: d }) => {
     const ilk = !durum; durum = d;
     $("#ag").hidden = !d.cevrimdisi;
     istemciDurum(d.istemci);
-    if (ilk || sayfa === "ayarlar") ciz(); else { menuDurum(); islem(); }
+    if (ilk || sayfa === "ayarlar") ciz(); else { menuDurum(); islem(); dost.davetCiz(); }
   }
   else if (d.tur === "notlar") {
     commitler = d.notlar;
@@ -310,6 +310,7 @@ kopru?.addEventListener("message", async ({ data: d }) => {
     ciz();
   }
   else if (dost.gelen(d)) return;
+  else if (d.tur === "git") git(d.sayfa);
   else if (d.tur === "bakti") { bakiyor = false; ciz(); }
   else if (d.tur === "hata" || d.tur === "tamam") bildir(d.mesaj);
 });

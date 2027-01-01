@@ -76,6 +76,7 @@ namespace Pepi
         bool hazir, bakiyor, cevrimdisi, normaldi = true;
         readonly Arkadaslik arkadaslar = new Arkadaslik(Program.Veri);
         string sohbet;                       // arayüzde açık olan sohbet
+        string sonOyun;
 
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
@@ -104,6 +105,8 @@ namespace Pepi
             arkadaslar.Degisti = ArkadaslariGonder;
             arkadaslar.MesajGeldi = (d, y) => Uyar(new { tur = "mesaj", kod = d.Kod, ad = d.Ad, yazi = y });
             arkadaslar.IstekGeldi = (d, ad) => Uyar(new { tur = "istek", ad });
+            arkadaslar.DavetGeldi = d => Uyar(new { tur = "davetGeldi" });
+            arkadaslar.DavetCevabi = (d, g) => Gonder(new { tur = "tamam", mesaj = g ? d.Ad + " geliyor." : d.Ad + " şimdi gelemiyor." });
             saat.Tick += delegate
             {
                 var d = Kutuphane.Bul("drive");
@@ -240,7 +243,8 @@ namespace Pepi
             sonHaber = DateTime.UtcNow;
             // PEPI.GG bir rehber: yanında asıl oyun da açıksa o görünür.
             var oynanan = Kutuphane.Oyunlar.Where(o => o.Acik).OrderBy(o => o.Id == "gg").FirstOrDefault();
-            arkadaslar.OyunDegisti(oynanan == null ? null : oynanan.Id);
+            string id = oynanan == null ? null : oynanan.Id;
+            if (id != sonOyun) { sonOyun = id; arkadaslar.OyunDegisti(id); Gonder(arkadaslar.Liste()); }
             var d = new Dictionary<string, object>();
             foreach (var o in Kutuphane.Oyunlar)
             {
@@ -316,11 +320,12 @@ namespace Pepi
             Durum(true);
         }
 
-        public void Oyna(Oyun o, string adres)
+        public void Oyna(Oyun o, string adres) { Oyna(o, adres, false); }
+        void Oyna(Oyun o, string adres, bool davetle)
         {
             if (o.Is != "") return;
             OyunPenceresi p;
-            if (acik.TryGetValue(o.Id, out p)) { p.OneGel(); return; }
+            if (acik.TryGetValue(o.Id, out p)) { if (davetle) p.DaveteGit(adres); p.OneGel(); return; }
             if (Kutuphane.Kurulu(o) == null) { Durum(true); Hata(o.Id, o.Ad + " kurulu değil."); return; }
             if (o.Program)
             {
@@ -339,6 +344,7 @@ namespace Pepi
             else
             {
                 p = new OyunPenceresi(this, o, adres ?? o.Adres, true);
+                if (davetle) p.DaveteGit(adres);
                 acik[o.Id] = p;
                 p.FormClosed += delegate { acik.Remove(o.Id); o.Acik = false; GeriGel(); Durum(true); };
                 p.Show();
@@ -346,6 +352,51 @@ namespace Pepi
             o.Acik = true;
             Durum(true);
             if (Kutuphane.AyarAcik("kucult")) WindowState = FormWindowState.Minimized;
+        }
+
+        // Oyun odada değilse önce oda kurdurur, sonra odanın kodunu arkadaşa yollar.
+        async Task DavetEt(string kod, bool zorla)
+        {
+            try
+            {
+                arkadaslar.DavetOlurMu(kod);
+                string id = Arkadaslik.DavetOyunlari.FirstOrDefault(x => x == sonOyun && acik.ContainsKey(x));
+                if (id == null) throw new PepiHatasi("Davet için PMW ya da P1 2026 açık olmalı.");
+                string oda = await acik[id].OdaKodu(zorla);
+                if (oda == null) { Gonder(new { tur = "davetSor", kod }); return; }
+                arkadaslar.DavetEt(kod, id, oda);
+            }
+            finally { Gonder(new { tur = "davetBitti", kod }); ArkadaslariGonder(); }
+        }
+
+        // Oyun yoksa indirir, eskiyse günceller, sonra doğrudan odaya sokar.
+        async Task Katil(string kod)
+        {
+            var v = arkadaslar.DavetAl(kod);
+            ArkadaslariGonder();
+            var o = Kutuphane.Bul(v.Oyun);
+            bool girdi = false;
+            try
+            {
+                if (o.Is != "") throw new PepiHatasi(o.Ad + " için işlem sürüyor. Bitince yeniden katıl.");
+                if (!o.Acik)
+                {
+                    bool kurulu = Kutuphane.Kurulu(o) != null;
+                    if (kurulu && !bakiyor && Kutuphane.AyarAcik("otomatik")) await Task.WhenAny(Kutuphane.SurumeBak(o), Task.Delay(4000));
+                    if (!kurulu || Kutuphane.AyarAcik("otomatik") && Kutuphane.GuncellemeVar(o, Kutuphane.Kurulu(o)))
+                    {
+                        Gonder(new { tur = "git", sayfa = o.Id });
+                        await Kur(o);
+                        if (IsDisposed || Kutuphane.Kurulu(o) == null) return;
+                    }
+                }
+                // Sayı her seferinde değişir, oyun zaten açıksa da sayfa baştan yüklenip odaya girer.
+                string tek = DateTime.UtcNow.Ticks.ToString();
+                Oyna(o, o.Adres + (o.Id == "pmw" ? "?oda=" + v.Oda + "&davet=" + tek : "?davet=" + tek + "#oda=" + v.Oda), true);
+                girdi = true;
+                arkadaslar.DavetCevapla(kod, true);
+            }
+            finally { if (!girdi) arkadaslar.DavetGeriKoy(kod, v); ArkadaslariGonder(); }
         }
 
         async Task Komut(Dictionary<string, object> j)
@@ -414,6 +465,9 @@ namespace Pepi
                     case "arkadasEkle": string cevap = arkadaslar.Ekle(deger); ArkadaslariGonder(); Gonder(new { tur = "eklendi", mesaj = cevap }); break;
                     case "arkadasKabul": arkadaslar.Kabul(deger); ArkadaslariGonder(); break;
                     case "arkadasSil": arkadaslar.Sil(deger); if (sohbet == deger) sohbet = null; ArkadaslariGonder(); break;
+                    case "davet": await DavetEt(deger, j.TryGetValue("zorla", out x) && x is bool && (bool)x); break;
+                    case "katil": await Katil(deger); break;
+                    case "davetSil": arkadaslar.DavetAl(deger); arkadaslar.DavetCevapla(deger, false); ArkadaslariGonder(); break;
                     case "sohbet": sohbet = deger; if (sohbet != null) Gonder(arkadaslar.Sohbet(sohbet)); break;
                     case "okundu": arkadaslar.Okundu(deger); Gonder(arkadaslar.Liste()); break;
                     case "mesaj": arkadaslar.MesajYaz(j.TryGetValue("kod", out x) ? x as string : null, deger); ArkadaslariGonder(); break;
@@ -474,10 +528,10 @@ namespace Pepi
         readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(28, 16, 80) };
         readonly AnaPencere ana;
         readonly Oyun oyun;
-        readonly string adres;
+        string adres;
         readonly bool hizli;
         Yukleme yukleme;
-        bool tam;
+        bool tam, davetli;
 
         // a boşsa pencere kendi exe'sinde, client olmadan çalışıyordur.
         public OyunPenceresi(AnaPencere a, Oyun o, string url, bool cabuk)
@@ -533,6 +587,61 @@ namespace Pepi
 
         public void OneGel() { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Maximized; Activate(); }
 
+        // ---- davet: oyunların kendi oda düğmeleri kullanılır ----
+        // Her çağrıda ya "oda KOD", ya "bekle", ya "yarista", ya "hata" döner; oda yoksa ilk çağrı odayı kurdurur.
+        const string PmwOda = @"(() => { const s = k => document.querySelector(k), b = document.body, k = s('#mkroom');
+            if (!b.classList.contains('ready') || !k) return 'bekle';
+            if (b.classList.contains('online')) { window.pepiDavet = 0; const o = s('#rcode').textContent; return o ? 'oda ' + o : 'bekle'; }
+            if (k.disabled) return 'bekle';
+            if (window.pepiDavet) { window.pepiDavet = 0; return 'hata'; }
+            window.pepiDavet = 1; k.click(); return 'bekle'; })()";
+        const string KartOda = @"(zorla => { const p = window.PK;
+            if (!p || !p.ready) return 'bekle';
+            if (p.room) return p.room.up ? (window.pepiDavet = 0, 'oda ' + p.room.code) : 'bekle';
+            if (window.pepiDavet) { window.pepiDavet = 0; return 'hata'; }
+            const yaris = p.race && p.race.state !== 'end';
+            if (yaris && !zorla) return 'yarista';
+            window.pepiDavet = 1;
+            if (p.race) { p.openRoom(); p.toRoom(); } else { p.go('net'); p.openRoom(); }
+            return 'bekle'; })";
+        // PMW linkten gelince kodu yazar ama düğmeye basılmasını bekler.
+        const string PmwGir = @"(() => { let n = 0; const s = k => document.querySelector(k), t = setInterval(() => {
+            if (++n > 600) return clearInterval(t);
+            if (!document.body.classList.contains('ready')) return;
+            clearInterval(t); s('#enter').click();
+            const u = setInterval(() => { if (s('#enter').disabled) return; clearInterval(u);
+                if (document.body.classList.contains('online')) s('#tabs [data-t=ana]').click(); }, 200);
+        }, 200); })()";
+
+        // Odanın kodu. Tek başına yarışın ortasındaysa ve zorla değilse null döner, çünkü oda kurmak yarışı bitirir.
+        public async Task<string> OdaKodu(bool zorla)
+        {
+            for (var bitis = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < bitis; await Task.Delay(300))
+            {
+                if (IsDisposed) throw new PepiHatasi(oyun.Ad + " kapandı.");
+                if (web.CoreWebView2 == null) continue;
+                string c = Kutuphane.Json.Deserialize<string>(await web.CoreWebView2.ExecuteScriptAsync(oyun.Id == "pmw" ? PmwOda : KartOda + (zorla ? "(true)" : "(false)"))) ?? "";
+                if (c == "yarista") return null;
+                if (c == "hata") break;
+                if (System.Text.RegularExpressions.Regex.IsMatch(c, @"^oda [A-Z]{5}\z")) return c.Substring(4);
+            }
+            throw new PepiHatasi("Oda kurulamadı. İnternetini kontrol et ya da odayı oyunun içinden kurup tekrar davet et.");
+        }
+
+        public async void DaveteGit(string url)
+        {
+            adres = url;
+            if (web.CoreWebView2 == null) { davetli = true; return; }
+            try
+            {
+                await web.CoreWebView2.ExecuteScriptAsync("window.pepiGit = 1");
+                if (IsDisposed) return;
+                davetli = true;
+                web.CoreWebView2.Navigate(url);
+            }
+            catch (Exception) { }      // pencere o sırada kapandı
+        }
+
         void TamEkran(bool v)
         {
             if (tam == v) return;
@@ -565,7 +674,11 @@ namespace Pepi
                 c.PermissionRequested += (s, a) => { a.State = a.PermissionKind == CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Default; };
                 c.ContainsFullScreenElementChanged += (s, a) => TamEkran(c.ContainsFullScreenElement);
                 c.WindowCloseRequested += (s, a) => Close();
+                c.DOMContentLoaded += async (s, a) => { if (davetli) { davetli = false; if (oyun.Id == "pmw") await c.ExecuteScriptAsync(PmwGir); } };
                 if (yukleme != null) c.DOMContentLoaded += (s, a) => { if (yukleme != null) { yukleme.Dispose(); yukleme = null; web.Focus(); } };
+                // PMW maçtayken sayfadan çıkmayı sorar. Davete katılan zaten karar verdi, ona sorulmaz. Oyundan önce kurulmalı, ilk kurulan önce çalışır.
+                await c.AddScriptToExecuteOnDocumentCreatedAsync("addEventListener('beforeunload', e => { if (window.pepiGit) e.stopImmediatePropagation(); })");
+                if (IsDisposed) return;
                 c.Navigate(adres);
                 web.Focus();
             }

@@ -1,6 +1,7 @@
 /* Arkadaşlar sayfası: profil, arkadaş listesi, istekler ve sohbet. Bilgiler client'tan gelir (src/Arkadas.cs). */
-window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git, ciz }) => {
-  let ben = null, liste = [], bagli = false, bilgi = false, secili = null, mesajlar = [], duzenle = false, renk = 0;
+window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git, ciz, kurulu }) => {
+  let ben = null, liste = [], bagli = false, bilgi = false, secili = null, mesajlar = [], duzenle = false, renk = 0, davetOyunu = null;
+  const cagrilan = new Set();   // odası hazırlanırken beklenenler
   const taslak = {};
 
   const resim = (ad, r) => `<span class="kisi-resim r${+r || 0}" aria-hidden="true">${esc([...(ad || "?")][0].toLocaleUpperCase("tr"))}</span>`;
@@ -19,6 +20,8 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
   };
   const durumYaz = d => { const [y, c] = neYapiyor(d); return `<small class="${c}">${esc(y)}</small>`; };
   const kisi = d => liste.find(x => x.kod === d);
+  const davetYaz = d => !davetOyunu || !d.acik || !bagli ? "" : cagrilan.has(d.kod) || d.cagrildi ? `<button class="bag davet-et" disabled>${d.cagrildi ? "Çağrıldı" : "Çağrılıyor"}</button>`
+    : `<button class="bag davet-et" data-dost="davet" data-kod="${d.kod}" aria-label="${esc(d.ad)}: ${OYUN[davetOyunu].ad} için davet et">Davet et</button>`;
 
   /* ---- sayfa: iskelet bir kere çizilir, içini doldur() yeniler. Yoksa yazarken yazı silinirdi. ---- */
   const sayfa = () => {
@@ -49,7 +52,7 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
     const istek = liste.filter(d => d.durum === "gelen"), giden = liste.filter(d => d.durum === "giden");
     const dostlar = liste.filter(d => d.durum === "dost").sort((a, b) => b.acik - a.acik || (b.sonMesaj || 0) - (a.sonMesaj || 0) || a.ad.localeCompare(b.ad, "tr"));
     degistir(k, (istek.length ? `<h2>Seni ekleyenler</h2>${istek.map(d => `<div class="kisi">${resim(d.ad, d.renk)}<div><b>${esc(d.ad)}</b><span class="iki-is"><button class="bag" data-dost="kabul" data-kod="${d.kod}">Kabul et</button><button class="bag" data-dost="reddet" data-kod="${d.kod}">Sil</button></span></div></div>`).join("")}` : "")
-      + (dostlar.length ? `<h2>Arkadaşların</h2>${dostlar.map(d => `<button class="kisi${d.acik && bagli ? "" : " kapali"}" data-dost="ac" data-kod="${d.kod}"${d.kod === secili ? ' aria-current="true"' : ""}>${resim(d.ad, d.renk)}<div><b>${esc(d.ad)}</b>${durumYaz(d)}</div>${d.okunmamis ? `<span class="sayi">${d.okunmamis > 99 ? "99+" : d.okunmamis}</span>` : ""}</button>`).join("")}` : "")
+      + (dostlar.length ? `<h2>Arkadaşların</h2>${dostlar.map(d => `<div class="kisi-sira"><button class="kisi${d.acik && bagli ? "" : " kapali"}" data-dost="ac" data-kod="${d.kod}"${d.kod === secili ? ' aria-current="true"' : ""}>${resim(d.ad, d.renk)}<div><b>${esc(d.ad)}</b>${durumYaz(d)}</div>${d.okunmamis ? `<span class="sayi">${d.okunmamis > 99 ? "99+" : d.okunmamis}</span>` : ""}</button>${davetYaz(d)}</div>`).join("")}` : "")
       + (giden.length ? `<h2>Cevap beklenenler</h2>${giden.map(d => `<div class="kisi kapali">${resim("?", 0)}<div><b>${d.kodYazi}</b><small>Client'ını açınca isteğini görür</small><span class="iki-is"><button class="bag" data-dost="geriAl" data-kod="${d.kod}">İsteği geri al</button></span></div></div>`).join("")}` : ""));
   };
 
@@ -67,7 +70,7 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
       k.innerHTML = `<header></header><div class="mesajlar" tabindex="0" role="log" aria-label="Mesajlar"></div><form data-form="mesaj"><input id="yazi" aria-label="Mesaj" placeholder="Mesaj yaz" maxlength="500" autocomplete="off"><button class="dugme">Yolla</button></form>`;
       $("#yazi").value = taslak[secili] || "";
     }
-    degistir($("header", k), `<div class="kisi${d.acik && bagli ? "" : " kapali"}">${resim(d.ad, d.renk)}<div><b>${esc(d.ad)}</b>${durumYaz(d)}</div></div><button class="bag" data-dost="cikar" data-kod="${d.kod}">Arkadaşlıktan çıkar</button>`);
+    degistir($("header", k), `<div class="kisi${d.acik && bagli ? "" : " kapali"}">${resim(d.ad, d.renk)}<div><b>${esc(d.ad)}</b>${durumYaz(d)}</div></div>${davetYaz(d)}<button class="bag" data-dost="cikar" data-kod="${d.kod}">Arkadaşlıktan çıkar</button>`);
     const m = $(".mesajlar", k), dipte = !m.dataset.son || m.scrollHeight - m.scrollTop - m.clientHeight < 60;
     let gun = "";
     const html = mesajlar.map(x => {
@@ -80,7 +83,15 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
   const okundu = () => { if (burada() && document.hasFocus() && kisi(secili)?.okunmamis) yolla("okundu", { deger: secili }); };
   addEventListener("focus", okundu);
 
+  // Gelen davetler hangi sayfada olunursa olunsun görünür.
+  const davetCiz = () => {
+    const l = liste.filter(d => d.davet && OYUN[d.davet]), k = $("#davetler");
+    k.hidden = !l.length;
+    degistir(k, l.map(d => `<div class="davet"><img src="${OYUN[d.davet].resim}" alt=""><div><p><b>${esc(d.ad)}</b> seni ${OYUN[d.davet].ad} oynamaya çağırıyor.</p><span class="iki-is"><button class="dugme" data-dost="katil" data-kod="${d.kod}">${kurulu(d.davet) ? "Katıl" : "İndir ve katıl"}</button><button class="bag" data-dost="davetSil" data-kod="${d.kod}">Şimdi olmaz</button></span></div></div>`).join(""));
+  };
+
   const doldur = () => {
+    davetCiz();
     const n = liste.reduce((t, d) => t + (d.durum === "gelen" ? 1 : d.okunmamis || 0), 0), s = $("#sayi");
     s.hidden = !n; s.textContent = n > 99 ? "99+" : n; s.setAttribute("aria-label", `${n} yeni`);
     if (!burada()) return;
@@ -99,6 +110,8 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
     else if (v.dost === "ac") ac(v.kod);
     else if (v.dost === "kabul") yolla("arkadasKabul", { deger: v.kod });
     else if (v.dost === "reddet" || v.dost === "geriAl") yolla("arkadasSil", { deger: v.kod });
+    else if (v.dost === "davet") { cagrilan.add(v.kod); doldur(); yolla("davet", { deger: v.kod }); }
+    else if (v.dost === "katil" || v.dost === "davetSil") yolla(v.dost, { deger: v.kod });
     else if (v.dost === "cikar" && d && await sor(`${d.ad} çıkarılsın mı?`, "Aranızdaki mesajlar bu bilgisayardan silinir. Tekrar konuşmak için yeniden eklemen gerekir.", "Arkadaşlıktan çıkar")) yolla("arkadasSil", { deger: v.kod });
   };
 
@@ -121,7 +134,7 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
   /* ---- client'tan gelenler; bu sayfayla ilgiliyse true ---- */
   const gelen = d => {
     if (d.tur === "dostlar") {
-      ({ ben, liste, bagli } = d); bilgi = true;
+      ({ ben, liste, bagli, davetOyunu } = d); bilgi = true;
       if (secili && kisi(secili)?.durum !== "dost") { secili = null; mesajlar = []; }
       if (burada()) ciz(); else doldur();
     }
@@ -129,9 +142,11 @@ window.ARKADASLAR = ({ $, $$, esc, yolla, OYUN, zaman, sor, bildir, burada, git,
     else if (d.tur === "eklendi") { const k = $("#kod"); if (k) k.value = ""; bildir(d.mesaj); }
     else if (d.tur === "mesaj") { if (!burada() || secili !== d.kod) bildir(`${d.ad}: ${d.yazi.length > 90 ? d.yazi.slice(0, 90) + "…" : d.yazi}`); }
     else if (d.tur === "istek") bildir(`${d.ad} seni arkadaş olarak ekledi.`);
+    else if (d.tur === "davetBitti") { cagrilan.delete(d.kod); doldur(); }
+    else if (d.tur === "davetSor") sor("Yarıştan çıkılsın mı?", "Arkadaşını çağırmak için oda kurulacak. Şu anki yarışın yarıda kalır.", "Oda kur ve çağır").then(e => { if (e && kisi(d.kod)) { cagrilan.add(d.kod); doldur(); yolla("davet", { deger: d.kod, zorla: true }); } });
     else return false;
     return true;
   };
 
-  return { sayfa, doldur, tik, gelen };
+  return { sayfa, doldur, davetCiz, tik, gelen };
 };
